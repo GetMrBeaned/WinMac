@@ -41,7 +41,8 @@ int main() {
         id<MTLDevice> d = MTLCreateSystemDefaultDevice();
         id<MTLCommandQueue> q = [d newCommandQueue];
         CHECK(q);
-        constexpr int W=1280, H=720, OW=1920, OH=1080;
+        const bool qhd = getenv("WINMAC_TEST_QHD") && !strcmp(getenv("WINMAC_TEST_QHD"), "1");
+        const int W=qhd?1120:1280, H=qhd?630:720, OW=qhd?2560:1920, OH=qhd?1440:1080;
         const std::string mode = getenv("WINMAC_FSR4");
         const char *fsr_mode = getenv("WINMAC_FSR4_MODE");
         fprintf(stderr, "Testing %s on %s\n", (fsr_mode && *fsr_mode) ? fsr_mode : mode.c_str(), d.name.UTF8String);

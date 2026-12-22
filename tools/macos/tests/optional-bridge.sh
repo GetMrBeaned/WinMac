@@ -20,7 +20,7 @@ SH
 chmod +x clang
 mkdir -p out/x86_64-unix
 echo old > out/x86_64-unix/dualsense-volume
-out=out bridge=tools/metal/bridge /bin/sh -eu guard-step 2> error
+out=out unix_dir=x86_64-unix bridge=tools/metal/bridge /bin/sh -eu guard-step 2> error
 test ! -e out/x86_64-unix/dualsense-volume
 grep -q 'Temporary DualSense volume is unavailable' error
 if grep -q -- -Werror flags; then exit 1; fi
@@ -33,6 +33,10 @@ echo partial > "$1/x86_64-windows/winmac_metal.dll"
 if [ "${3:-}" = --speaker-trial ] && [ "$FAIL" = speaker ]; then exit 1; fi
 if [ "$1" = target/metal ] && [ "$FAIL" = metal ]; then exit 1; fi
 echo complete > "$1/x86_64-unix/winmac_metal.so"
+if [ "$1" = target/metal ]; then
+    mkdir -p "$1/arm64-unix"
+    echo complete > "$1/arm64-unix/winmac_metal.dylib"
+fi
 echo complete > "$1/x86_64-windows/winmac_metal.dll"
 SH
 echo 'sh tools/macos/metal-bridge.sh target/metal-fsr4' > tools/macos/fsr4/install.sh

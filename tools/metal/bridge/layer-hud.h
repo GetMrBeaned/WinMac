@@ -3,6 +3,12 @@
 // Included once, at the same place, inside the bridge source.
 
 #include <notify.h>
+static BOOL native_hdr;
+static BOOL native_hdr_requested(void)
+{
+    const char *value = getenv("WINMAC_NATIVE_HDR");
+    return value && !strcmp(value, "1");
+}
 
 // 2: a Metal layer on window `hwnd`'s client area, through winemac.
 struct layer_args { u64 hwnd, ok, width, height; char err[128]; };
@@ -44,6 +50,32 @@ static NTSTATUS make_layer(void *p)
                     layer.colorspace = srgb;
                     CGColorSpaceRelease(srgb);
                 }
+                const char *boost = getenv("WINMAC_XDR");
+                if (native_hdr_requested()) {
+                    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceExtendedLinearSRGB);
+                    if (space) {
+                        layer.pixelFormat = MTLPixelFormatRGBA16Float;
+                        layer.colorspace = space;
+                        CGColorSpaceRelease(space);
+                        layer.wantsExtendedDynamicRangeContent = YES;
+                        layer.EDRMetadata = [CAEDRMetadata HDR10MetadataWithMinLuminance:0.0f
+                            maxLuminance:1000.0f opticalOutputScale:203.0f];
+                        native_hdr = layer.wantsExtendedDynamicRangeContent;
+                        fprintf(stderr, "winmac_metal: native HDR layer fmt=%lu EDR=%d scale=203 peak=1000\n",
+                                (unsigned long)layer.pixelFormat, native_hdr);
+                    }
+                } else if (boost && !strcmp(boost,"1")) {
+                    NSView *v = (__bridge NSView *)metal_view;
+                    NSScreen *screen = ([v isKindOfClass:NSView.class] ? v.window.screen : nil) ?: NSScreen.mainScreen;
+                    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceExtendedSRGB);
+                    if (space && screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1.0) {
+                        layer.pixelFormat = MTLPixelFormatRGBA16Float;
+                        layer.colorspace = space;
+                        layer.wantsExtendedDynamicRangeContent = YES;
+                    }
+                    if (space) CGColorSpaceRelease(space);
+                    fprintf(stderr,"winmac_metal: XDR %s (SDR source)\n",layer.wantsExtendedDynamicRangeContent ? "enabled" : "unavailable");
+                }
                 // `WINMAC_METAL_DISPLAY_SYNC=0` presents without waiting for the display's refresh,
                 // lifting the cap at the display rate (tearing possible). Default: on, as before.
                 const char *ds = getenv("WINMAC_METAL_DISPLAY_SYNC");
@@ -67,7 +99,8 @@ static NTSTATUS make_layer(void *p)
 // The present pass: a full-screen triangle that samples the plane at the
 // nearest texel centre for each drawable pixel (composite.rs's rule), plus
 // an optional live FPS HUD pill (disable with WINMAC_METAL_FPS_OVERLAY=0).
-static id<MTLRenderPipelineState> present_pipeline, present_linear_pipeline, overlay_pipeline, fps_hud_pipeline, panel_pipeline;
+static id<MTLRenderPipelineState> pq_pipeline, pq_linear_pipeline;
+static id<MTLRenderPipelineState> levels_pipeline, present_pipeline, present_linear_pipeline, overlay_pipeline, fps_hud_pipeline, panel_pipeline;
 // The counter's rows: 0 the frame rate and time,
 // 1 the Mac's CPU, the program's memory, and thermal pressure (HEAT 0-4, adapted from earlier GPL-3.0-or-later
 // projects, see NOTICE), 2 and 3 the pipeline queue while pipelines are being made, with a bar under
@@ -91,14 +124,141 @@ static NSString *const PRESENT_SOURCE = @
     "    float2 uv = float2((id << 1) & 2, id & 2);\n"
     "    V v; v.position = float4(uv * float2(2, -2) + float2(-1, 1), 0, 1); v.uv = uv; return v;\n"
     "}\n"
+    "static inline float3 bridge_wire(texture2d<float> plane, float2 uv, float3 c) {\n"
+    "#ifndef WINMAC_WIRE_GAPS\n"
+    "    return c;\n"
+    "#else\n"
+    "    // Require dark samples on both sides along a line and a smooth, bright\n"
+    "    // background across it. Only darken the gap, never blur the whole image.\n"
+    "    float2 size = float2(plane.get_width(),plane.get_height());\n"
+    "    float2 p = uv * size;\n"
+    "    constexpr bool fine = WINMAC_WIRE_GAPS == 2;\n"
+    "    constexpr float margin = fine ? 10.0f : 14.0f;\n"
+    "    if (c.g < 0.52f || any(p < margin) || any(p > size-margin) || c.b < c.r * 0.84f) return c;\n"
+    "    constexpr sampler taps(coord::pixel, filter::linear, address::clamp_to_edge);\n"
+    "#if WIRE_EARLY\n"
+    "    // The six near taps use bilinear samples within +/-6\n"
+    "    // source pixels. If even the lowest contributing texel is too bright,\n"
+    "    // every direction would fail the same contrast test.\n"
+    "    if (fine) {\n"
+    "        constexpr sampler block(coord::normalized,filter::nearest,address::clamp_to_edge);\n"
+    "        float2 start=floor(p-0.5f)-5.0f;\n"
+    "        float4 low=float4(1.0f);\n"
+    "        for (int y=0;y<14;y+=2)\n"
+    "            for (int x=0;x<14;x+=2)\n"
+    "                low=min(low,plane.gather(block,(start+float2(x,y))/size,int2(0),component::y));\n"
+    "        if(min(min(low.x,low.y),min(low.z,low.w))>c.g-0.024f) return c;\n"
+    "    }\n"
+    "#endif\n"
+    "    float best=0.0f;\n"
+    "    for (int i=0;i<(fine ? 48 : 24);++i) {\n"
+    "        float angle=float(i)*(fine ? 0.065449847f : 0.130899694f);\n"
+    "        float2 t=float2(cos(angle),sin(angle));\n"
+    "        float2 n=float2(-t.y,t.x)*3.5f;\n"
+    "        // Check the background across the line before walking along it. Keep the\n"
+    "        // far contrast taps last so rejected directions never need them.\n"
+    "        float hi=plane.sample(taps,p+n).g, lo=plane.sample(taps,p-n).g;\n"
+    "        if(abs(hi-lo)>0.045f || abs(c.g-(hi+lo)*0.5f)>0.055f) continue;\n"
+    "        float a=plane.sample(taps,p-2.0f*t).g;\n"
+    "        float b=plane.sample(taps,p+2.0f*t).g;\n"
+    "        float d=plane.sample(taps,p-4.0f*t).g;\n"
+    "        float e=plane.sample(taps,p+4.0f*t).g;\n"
+    "        float f=plane.sample(taps,p-6.0f*t).g;\n"
+    "        float g=plane.sample(taps,p+6.0f*t).g;\n"
+    "        if(min(min(a,b),min(min(d,e),min(f,g)))>c.g-0.025f) continue;\n"
+    "        float end1=plane.sample(taps,p-3.0f*t+n).g, end2=plane.sample(taps,p+3.0f*t-n).g;\n"
+    "        if(max(abs(end1-hi),abs(end2-lo))>0.035f || abs(plane.sample(taps,p-3.0f*t-n).g-lo)>0.035f || abs(plane.sample(taps,p+3.0f*t+n).g-hi)>0.035f) continue;\n"
+    "        if(max(abs(plane.sample(taps,p-9.0f*t+n).g-hi),abs(plane.sample(taps,p+9.0f*t-n).g-lo))>0.035f\n"
+    "           || abs(plane.sample(taps,p-9.0f*t-n).g-lo)>0.035f\n"
+    "           || abs(plane.sample(taps,p+9.0f*t+n).g-hi)>0.035f) continue;\n"
+    "        float h=plane.sample(taps,p-8.0f*t).g;\n"
+    "        float j=plane.sample(taps,p+8.0f*t).g;\n"
+    "        float k=plane.sample(taps,p-10.0f*t).g;\n"
+    "        float l=plane.sample(taps,p+10.0f*t).g;\n"
+    "        float m=plane.sample(taps,p-12.0f*t).g;\n"
+    "        float o=plane.sample(taps,p+12.0f*t).g;\n"
+    "        float contrast=c.g-max(min(min(a,d),min(min(f,h),min(k,m))),min(min(b,e),min(min(g,j),min(l,o))));\n"
+    "        if(contrast<0.023f) continue;\n"
+    "        // Two adjacent samples must agree on at least one side.\n"
+    "        float left=min(max(a,d),min(max(d,f),max(f,h)));\n"
+    "        float right=min(max(b,e),min(max(e,g),max(g,j)));\n"
+    "        left=min(left,min(max(h,k),max(k,m)));\n"
+    "        right=min(right,min(max(j,l),max(l,o)));\n"
+    "        float support=c.g-min(left,right);\n"
+    "        best=max(best,min(contrast*0.88f,0.14f)*smoothstep(0.008f,0.04f,support));\n"
+    "    }\n"
+    "    return c*(1.0f-best/c.g);\n"
+    "#endif\n"
+    "}\n"
+    "#ifdef LAB_NATIVE_HDR\n"
+    "// ST 2084 inverse transfer followed by linear Rec.2020 to extended sRGB.\n"
+    "// Keep both negative gamut excursions and highlights above reference white.\n"
+    "static inline float3 pq_rgb(float3 code) {\n"
+    "    float3 p = pow(saturate(code), float3(32.0f/2523.0f));\n"
+    "    float3 n = max(p - 0.8359375f, 0.0f) / (18.8515625f - 18.6875f*p);\n"
+    "    float3 c = pow(n, float3(16384.0f/2610.0f)) * (10000.0f/203.0f);\n"
+    "    return float3(dot(c,float3(1.660491f,-0.587641f,-0.072850f)),\n"
+    "                  dot(c,float3(-0.124550f,1.132900f,-0.008349f)),\n"
+    "                  dot(c,float3(-0.018151f,-0.100579f,1.118730f)));\n"
+    "}\n"
+    "static inline float3 pq_wire(texture2d<float> plane,float2 uv,float3 c) {\n"
+    "#ifndef WINMAC_WIRE_GAPS\n"
+    "    return c;\n"
+    "#else\n"
+    "    // HDR10 code values are non-linear. Only bridge narrow gaps with\n"
+    "    // two supported ends and a smooth sky on both sides of the line.\n"
+    "    float2 size=float2(plane.get_width(),plane.get_height());\n"
+    "    float2 p=uv*size;\n"
+    "    if(c.g<0.55f || c.b+0.008f<c.r || any(p<10.f) || any(p>size-10.f)) return c;\n"
+    "    constexpr sampler s(coord::pixel,filter::linear,address::clamp_to_edge);\n"
+    "    float best=0.f;\n"
+    "    for(int i=0;i<12;i++) {\n"
+    "        float2 t=float2(cos(i*0.26179939f),sin(i*0.26179939f));\n"
+    "        float a=plane.sample(s,p-t*2.f).g, b=plane.sample(s,p+t*2.f).g;\n"
+    "        float depth=c.g-max(a,b);\n"
+    "        if(depth<0.012f) continue;\n"
+    "        float2 n=float2(-t.y,t.x)*3.f;\n"
+    "        float h=plane.sample(s,p-n).g,l=plane.sample(s,p+n).g;\n"
+    "        if(abs(h-l)>0.012f || c.g>min(h,l)+0.008f || c.g<max(h,l)-0.065f) continue;\n"
+    "        float d=plane.sample(s,p-t*4.f).g,e=plane.sample(s,p+t*4.f).g;\n"
+    "        if(max(d,e)>min(h,l)-0.022f) continue;\n"
+    "        float2 u=6.f*t;\n"
+    "        float4 bg=float4(plane.sample(s,p-u-n).g,plane.sample(s,p+u-n).g,plane.sample(s,p-u+n).g,plane.sample(s,p+u+n).g);\n"
+    "        if(any(abs(bg-(h+l)*0.5f)>0.013f)) continue;\n"
+    "        float f=plane.sample(s,p-u).g,g=plane.sample(s,p+u).g;\n"
+    "        if(max(f,g)>min(h,l)-0.017f)continue;\n"
+    "        best=max(best,min(depth,0.045f)*smoothstep(0.012f,0.04f,depth));\n"
+    "    }\n"
+    "    return max(c-best*0.65f,float3(0));\n"
+    "#endif\n"
+    "}\n"
+    "fragment float4 pq_nearest(V v [[stage_in]], texture2d<float> plane [[texture(0)]]) {\n"
+    "    constexpr sampler s(filter::nearest);\n"
+    "    return float4(pq_rgb(pq_wire(plane,v.uv,plane.sample(s,v.uv).rgb)),1);\n"
+    "}\n"
+    "fragment float4 pq_linear(V v [[stage_in]], texture2d<float> plane [[texture(0)]]) {\n"
+    "    constexpr sampler s(filter::linear);\n"
+    "    return float4(pq_rgb(pq_wire(plane,v.uv,plane.sample(s,v.uv).rgb)),1);\n"
+    "}\n"
+    "#endif\n"
+    "static inline float3 display_rgb(float3 c) {\n"
+    "#ifdef LAB_NATIVE_HDR\n"
+    "    return select(pow((c+0.055f)/1.055f,float3(2.4f)),c/12.92f,c<=0.04045f);\n"
+    "#elif defined(LAB_XDR)\n"
+    "    float y = dot(c,float3(0.2126,0.7152,0.0722));\n"
+    "    return c * (1.0f + 0.18f*smoothstep(0.78f,1.0f,y));\n"
+    "#else\n"
+    "    return c;\n"
+    "#endif\n"
+    "}\n"
     "fragment float4 present_fragment(V v [[stage_in]], texture2d<float> plane [[texture(0)]]) {\n"
     "    uint2 size = uint2(plane.get_width(), plane.get_height());\n"
     "    uint2 at = min(uint2(v.uv * float2(size)), size - 1);\n"
-    "    return float4(plane.read(at).rgb, 1);\n"
+    "    return float4(display_rgb(bridge_wire(plane, v.uv, plane.read(at).rgb)), 1);\n"
     "}\n"
     "fragment float4 present_linear_fragment(V v [[stage_in]], texture2d<float> plane [[texture(0)]]) {\n"
     "    constexpr sampler s(filter::linear, address::clamp_to_edge);\n"
-    "    return float4(plane.sample(s, v.uv).rgb, 1);\n"
+    "    return float4(display_rgb(bridge_wire(plane, v.uv, plane.sample(s, v.uv).rgb)), 1);\n"
     "}\n"
     "inline float3 guard_color(float3 m, float3 a, float3 b) {\n"
     "    float3 center = (a + b) * 0.5f;\n"
@@ -174,7 +334,7 @@ static NSString *const PRESENT_SOURCE = @
     "    float3 m = linear ? mid.sample(bilinear, v.uv).rgb : mid.sample(point, v.uv).rgb;\n"
     "    float3 a = linear ? prev.sample(bilinear, v.uv).rgb : prev.sample(point, v.uv).rgb;\n"
     "    float3 b = linear ? curr.sample(bilinear, v.uv).rgb : curr.sample(point, v.uv).rgb;\n"
-    "    return float4(guard_color(m, a, b), 1);\n"
+    "    return float4(display_rgb(bridge_wire(mid, v.uv, guard_color(m, a, b))), 1);\n"
     "}\n"
     "fragment float4 fg_guard_split_fragment(V v [[stage_in]], texture2d<float> mid [[texture(0)]],\n"
     "    texture2d<float> prev [[texture(1)]], texture2d<float> curr [[texture(2)]],\n"
@@ -183,10 +343,10 @@ static NSString *const PRESENT_SOURCE = @
     "    constexpr sampler point(filter::nearest, address::clamp_to_edge);\n"
     "    float3 m = linear ? mid.sample(bilinear, v.uv).rgb : mid.sample(point, v.uv).rgb;\n"
     "    bool expand = linear != 0 || mid.get_width() != curr.get_width() || mid.get_height() != curr.get_height();\n"
-    "    if (is_ui_pixel(ui, curr, v.uv, expand)) return float4(m, 1);\n"
+    "    if (is_ui_pixel(ui, curr, v.uv, expand)) return float4(display_rgb(m), 1);\n"
     "    float3 a = linear ? prev.sample(bilinear, v.uv).rgb : prev.sample(point, v.uv).rgb;\n"
     "    float3 b = linear ? curr.sample(bilinear, v.uv).rgb : curr.sample(point, v.uv).rgb;\n"
-    "    return float4(guard_color(m, a, b), 1);\n"
+    "    return float4(display_rgb(bridge_wire(mid, v.uv, guard_color(m, a, b))), 1);\n"
     "}\n"
     "fragment float4 fg_edge_fragment(V v [[stage_in]], texture2d<float> mid [[texture(0)]],\n"
     "    texture2d<float> prev [[texture(1)]], texture2d<float> curr [[texture(2)]],\n"
@@ -197,7 +357,7 @@ static NSString *const PRESENT_SOURCE = @
     "    float3 m = linear ? mid.sample(bilinear, v.uv).rgb : mid.sample(point, v.uv).rgb;\n"
     "    float3 a = linear ? prev.sample(bilinear, v.uv).rgb : prev.sample(point, v.uv).rgb;\n"
     "    float3 b = linear ? curr.sample(bilinear, v.uv).rgb : curr.sample(point, v.uv).rgb;\n"
-    "    return float4(edge_guard_color(guard_color(m, a, b), b, v.uv, prev, curr, motion, depth, params), 1);\n"
+    "    return float4(display_rgb(bridge_wire(mid, v.uv, edge_guard_color(guard_color(m, a, b), b, v.uv, prev, curr, motion, depth, params))), 1);\n"
     "}\n"
     "fragment float4 fg_edge_split_fragment(V v [[stage_in]], texture2d<float> mid [[texture(0)]],\n"
     "    texture2d<float> prev [[texture(1)]], texture2d<float> curr [[texture(2)]],\n"
@@ -207,15 +367,20 @@ static NSString *const PRESENT_SOURCE = @
     "    constexpr sampler point(filter::nearest, address::clamp_to_edge);\n"
     "    float3 m = linear ? mid.sample(bilinear, v.uv).rgb : mid.sample(point, v.uv).rgb;\n"
     "    bool expand = linear != 0 || mid.get_width() != curr.get_width() || mid.get_height() != curr.get_height();\n"
-    "    if (is_ui_pixel(ui, curr, v.uv, expand)) return float4(m, 1);\n"
+    "    if (is_ui_pixel(ui, curr, v.uv, expand)) return float4(display_rgb(m), 1);\n"
     "    float3 a = linear ? prev.sample(bilinear, v.uv).rgb : prev.sample(point, v.uv).rgb;\n"
     "    float3 b = linear ? curr.sample(bilinear, v.uv).rgb : curr.sample(point, v.uv).rgb;\n"
-    "    return float4(edge_guard_color(guard_color(m, a, b), b, v.uv, prev, curr, motion, depth, params), 1);\n"
+    "    return float4(display_rgb(bridge_wire(mid, v.uv, edge_guard_color(guard_color(m, a, b), b, v.uv, prev, curr, motion, depth, params))), 1);\n"
     "}\n"
     "fragment float4 overlay_fragment(V v [[stage_in]], texture2d<float> plane [[texture(0)]]) {\n"
     "    uint2 size = uint2(plane.get_width(), plane.get_height());\n"
     "    uint2 at = min(uint2(v.uv * float2(size)), size - 1);\n"
+    "#ifdef LAB_NATIVE_HDR\n"
+    "    float4 ui = plane.read(at);\n"
+    "    return float4(display_rgb(ui.rgb),ui.a);\n"
+    "#else\n"
     "    return plane.read(at);\n"
+    "#endif\n"
     "}\n"
     "struct FpsHud {\n"
     "    float4 rect;\n"

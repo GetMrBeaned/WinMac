@@ -29,7 +29,14 @@ int main(void)
 {
     const char *key = "WINMAC_METAL_ASPECT_16_9";
     unsetenv(key);
+    unsetenv("WINMAC_OUTPUT");
+    unsetenv("WINMAC_METAL_ASPECT");
     check(3024, 1898, picture_fit_enabled(), (MTLViewport){0, 98, 3024, 1701, 0, 1});
+    setenv("WINMAC_METAL_ASPECT", "stretch", 1);
+    assert(!picture_fit_enabled());
+    setenv(key, "1", 1);
+    assert(picture_fit_enabled());
+    setenv("WINMAC_METAL_ASPECT", "fit", 1);
     setenv(key, "0", 1);
     check(3024, 1898, picture_fit_enabled(), (MTLViewport){0, 0, 3024, 1898, 0, 1});
     setenv(key, "1", 1);
@@ -39,6 +46,11 @@ int main(void)
     check(1920, 1080, YES, (MTLViewport){0, 0, 1920, 1080, 0, 1});
     check(1512, 983, YES, (MTLViewport){0, 66, 1512, 850, 0, 1});
     check(2560, 1600, NO,  (MTLViewport){0, 0, 2560, 1600, 0, 1});
+    setenv("WINMAC_OUTPUT", "1728x1080", 1);
+    check_shape(2560, 1600, YES, 1728, 1080, (MTLViewport){0, 0, 2560, 1600, 0, 1});
+    check_shape(1920, 1080, YES, 1728, 1080, (MTLViewport){96, 0, 1728, 1080, 0, 1});
+    check_shape(3024, 1898, YES, 1728, 1080, (MTLViewport){0, 4, 3024, 1890, 0, 1});
+    check_shape(1920, 1080, NO, 1728, 1080, (MTLViewport){0, 0, 1920, 1080, 0, 1});
     check(1, 1, YES, (MTLViewport){0, 0, 1, 1, 0, 1});
     // A 16:10 picture fills a 16:10 screen, and keeps its shape on another.
     check_shape(1920, 1200, YES, 1920, 1200, (MTLViewport){0, 0, 1920, 1200, 0, 1});

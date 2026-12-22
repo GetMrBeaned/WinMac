@@ -63,7 +63,7 @@ d WINMAC_HALVES_LOCAL 1;          d WINMAC_HALVES_SHARED_LDS 1
 d WINMAC_HALVES_EXCHANGE 1;       d WINMAC_HALVES_WALK 1
 d WINMAC_GUARD_LOOKUP 1;          d WINMAC_AMBIENT estimate
 # Reuse reciprocals in both estimated lighting passes. Set either to 0 for original rounding.
-if [ "${WINMAC_GPU:-}" = metal ] && [ "$WINMAC_AMBIENT" = estimate ]; then
+if [ "${WINMAC_GPU:-}" = metal ] && [ "${WINMAC_AMBIENT%%:*}" = estimate ]; then
   d WINMAC_METAL_AMBIENT_RECIP 1; d WINMAC_METAL_AMBIENT_SHADE 1
   # The bridge keeps 8x8 groups if the shading pipeline cannot dispatch 1024 threads.
   d WINMAC_METAL_AMBIENT_LARGE_GROUPS 1

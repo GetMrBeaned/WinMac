@@ -369,6 +369,10 @@ const DEVICES: usize = PADS + 2;
 const HISTORY: usize = 256;
 const POLL: Duration = Duration::from_millis(8);
 
+fn poll_interval(fast: bool, connected: bool) -> Duration {
+    if fast && connected { Duration::from_millis(4) } else { POLL }
+}
+
 /// The keyboard's stand-in gamepad (virtual key, button); `docs/macos.md`
 /// lists it under Controls.
 /// Sticks: W/A/S/D left, I/J/K/L right; triggers Z and C.
@@ -933,14 +937,17 @@ impl Hub {
         let hub = Hub::new(source, mac::one_pad_from_env());
         hub.state().mac = mac::Mac::from_env();
         hub.state().play.bindings = bind::load();
-        hub.poll();
+        let mut connected = hub.poll();
+        let fast = std::env::var("WINMAC_FAST_PAD").as_deref() == Ok("1");
         std::thread::spawn(move || {
             // mac: a panic in one poll (the settings menu's, on 9 Dec 2026) ended this thread, and with it every
             // input the title got; a poll that panics is logged and the next one runs.
             let mut panics = 0u32;
             loop {
-                std::thread::sleep(POLL);
-                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| hub.poll())).is_err() {
+                std::thread::sleep(poll_interval(fast, connected));
+                if let Ok(present) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| hub.poll())) {
+                    connected = present;
+                } else {
                     panics += 1;
                     if panics <= 5 {
                         tracing::error!(panics, "input: a poll panicked; input goes on with the next poll");
@@ -956,11 +963,11 @@ impl Hub {
     }
 
     /// Reads the host once; device callbacks run on the calling thread.
-    fn poll(&self) {
-        self.poll_with_menu(crate::settings::input);
+    fn poll(&self) -> bool {
+        self.poll_with_menu(crate::settings::input)
     }
 
-    fn poll_with_menu(&self, panel: impl FnOnce(u32) -> bool) {
+    fn poll_with_menu(&self, panel: impl FnOnce(u32) -> bool) -> bool {
         let (mut pads, mut keys, script_keys, mut mouse, scripted, connection) = {
             let mut source = lock(&self.source);
             let pads: [_; PADS] = std::array::from_fn(|slot| source.pad(slot));
@@ -982,6 +989,7 @@ impl Hub {
             .collect();
         crate::settings::raw_keys(&raw);
         // While the panel takes the input the title gets pads at rest and no keys.
+        let connected = pads.iter().any(Option::is_some);
         let taken = panel(menu_actions(&pads, &keys));
         if !taken {
             // F11 (VK_F11 = 0x7A) toggles the Metal Performance Advisor panel.
@@ -1050,6 +1058,7 @@ impl Hub {
             state.poll(&self.devices, self.one_pad, pads, keys, &script_keys, mouse, scripted)
         };
         self.deliver(events);
+        connected
     }
 
     /// Runs callbacks, never under our lock: they call back into us. One
@@ -2999,6 +3008,14 @@ mod tests {
     use winmac_loader::Provenance;
     use winmac_pe::ImportSymbol;
 
+    #[test]
+    fn fast_poll_requires_a_host_pad_and_explicit_opt_in() {
+        assert_eq!(poll_interval(true, true), Duration::from_millis(4));
+        for (fast, connected) in [(true, false), (false, true), (false, false)] {
+            assert_eq!(poll_interval(fast, connected), Duration::from_millis(8));
+        }
+    }
+
     #[derive(Default)]
     struct FakeHost {
         trigger_motors: bool,
@@ -3359,7 +3376,7 @@ mod tests {
             left_x: 0.5,
             ..Default::default()
         });
-        hub.poll();
+        assert!(hub.poll());
         assert_eq!(
             log.lock().unwrap()[1..],
             [(1, STATUS_CONNECTED, 0), (FALLBACK, 0, STATUS_CONNECTED)]
@@ -3394,7 +3411,7 @@ mod tests {
         }
 
         host.lock().unwrap().pads[1] = None;
-        hub.poll();
+        assert!(!hub.poll());
         assert_eq!(
             log.lock().unwrap()[3..],
             [(1, 0, STATUS_CONNECTED), (FALLBACK, STATUS_CONNECTED, 0)]

@@ -59,13 +59,39 @@ pub const INTERFACES: &[Interface] = &[
 
 type This = *const Object;
 
-/// 2: disabled. We present in SDR, so the title must render SDR.
-// shortcut: HDR output is not done (see the presentation items in
-// `TODO.md`); report enabled, with the host display's luminance, once the
-// swap chain can present HDR.
-extern "system" fn try_enable_hdr(_: This, preference: u32, _info: *mut c_void) -> u32 {
-    tracing::info!(preference, "HDR mode: disabled (SDR presentation)");
-    2
+/// The Lab launcher opts in only for the native HDR Metal presentation path.
+/// The 1000-nit target matches the title's default game peak on our XDR panel.
+extern "system" fn try_enable_hdr(_: This, preference: u32, info: *mut c_void) -> u32 {
+    let enabled = std::env::var("WINMAC_NATIVE_HDR").as_deref() == Ok("1")
+        && std::env::var("WINMAC_GPU").as_deref() == Ok("metal");
+    tracing::info!(preference, enabled, "HDR mode");
+    // SAFETY: the caller supplies null or a writable XDisplayHdrModeInfo.
+    unsafe { hdr_result(enabled, info) }
+}
+
+unsafe fn hdr_result(enabled: bool, info: *mut c_void) -> u32 {
+    if !enabled {
+        return 2;
+    }
+    if !info.is_null() {
+        // SAFETY: GDK orders the three f32 values as minimum, peak and full-frame peak.
+        unsafe { info.cast::<[f32; 3]>().write_unaligned([0.0, 1000.0, 1000.0]) };
+    }
+    1
+}
+
+#[test]
+fn hdr_luminance_and_optional_output() {
+    let mut values = [-1.0_f32; 4];
+    let out = values.as_mut_ptr().cast();
+    // SAFETY: out covers all three values and an extra sentinel.
+    unsafe {
+        assert_eq!(hdr_result(false, out), 2);
+        assert_eq!(values, [-1.0; 4]);
+        assert_eq!(hdr_result(true, std::ptr::null_mut()), 1);
+        assert_eq!(hdr_result(true, out), 1);
+    }
+    assert_eq!(values, [0.0, 1000.0, 1000.0, -1.0]);
 }
 
 /// Nothing launches URIs for the title: no store, browser or console app

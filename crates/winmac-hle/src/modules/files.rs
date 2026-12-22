@@ -179,6 +179,13 @@ pub(crate) fn translate(path: &[u16]) -> Option<Vec<u16>> {
     let drives = drives_read();
     let root = drives[index].as_ref()?;
     let tail = &rest[2..];
+    // A private launcher session can redirect just this title's settings XML.
+    // Keep all save, cache and unrelated package paths on their original drives.
+    if tail.len() == 22 && SEPARATORS.contains(&tail[0]) {
+        if let Some(copy) = session_settings(root, tail) {
+            return Some(copy);
+        }
+    }
     if prefix.is_empty() && root.len() + tail.len() >= LONG {
         let mut out = verbatim(root, tail);
         out.push(0);
@@ -200,6 +207,35 @@ pub(crate) fn translate(path: &[u16]) -> Option<Vec<u16>> {
     }));
     out.push(0);
     Some(out)
+}
+
+fn session_settings(root: &[u16], tail: &[u16]) -> Option<Vec<u16>> {
+    static SESSION: std::sync::OnceLock<Option<(Vec<u16>, Vec<u16>)>> = std::sync::OnceLock::new();
+    if !tail.iter().zip(b"/settings/settings.xml").all(|(&c, &b)| {
+        (b == b'/' && SEPARATORS.contains(&c)) || u8::try_from(c).is_ok_and(|a| a.eq_ignore_ascii_case(&b))
+    }) {
+        return None;
+    }
+    let (storage, path) = SESSION.get_or_init(|| {
+        let id = std::env::var("WINMAC_SETTINGS_SESSION").ok()?;
+        let title = crate::runtime::title();
+        if title.id != 0x7952987A || id.len() != 32 || !id.bytes().all(|c| c.is_ascii_hexdigit()) {
+            return None;
+        }
+        let file = title.storage.join("settings").join(format!("lab-{id}.xml"));
+        if !file.is_file() {
+            tracing::warn!("Lab settings copy missing, keeping game settings");
+            return None;
+        }
+        let mut path = root_wide(&file);
+        path.push(0);
+        Some((root_wide(&title.storage), path))
+    }).as_ref()?;
+    if storage != root {
+        return None;
+    }
+    eprintln!("WinMac Lab: redirecting title settings.xml to session copy");
+    Some(path.clone())
 }
 
 /// A title's wide path: the host path when it is on a virtual drive, else

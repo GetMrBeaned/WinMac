@@ -183,7 +183,7 @@ feedback and audio on Apple Silicon and Rosetta, plus launcher settings timings.
 is a local text file of normalized peak amplitudes, one per line. All waveforms and devices are simulated.
 
 
-Build both halves of the bridge together (ABI 33). With the controller paired in macOS or attached by USB, run
+Build both halves of the bridge together (ABI 34). With the controller paired in macOS or attached by USB, run
 
 ```bash
 sh tools/macos/metal-bridge.sh target/metal /opt/homebrew/bin/x86_64-w64-mingw32-gcc
@@ -1038,6 +1038,24 @@ The launcher's other native Metal memory defaults (`WINMAC_MIPS_ON_CARD`, `WINMA
 | `WINMAC_RAY_SKIP=activate,shadow` | Off by default; launcher: `activate,shadow` (`rays.sh` sets `0`). In frames where the title's acceleration-structure builder is held back (every frame unless `WINMAC_BVH_BUILDER=1` lets it run), leaves out the dispatches of ray passes that read structures that were never built: the screen probes' ray activation (pink and orange noise indoors and glowing hair in tile blocks without it) and the local lights' shadow rays (white radial rays and tile flashes). Their pipelines are still made. `resolve`, `activate` and `shadow` name single parts and combine with commas; `1` is `resolve,activate`; `0`, `off` or unset leave nothing out. Logged at start and with each frame line (dispatches left out per frame). |
 | `WINMAC_PRESENT_PLANE=<n>`, `WINMAC_PRESENT_COMPOSITE=1`, `WINMAC_PRESENT_MAX=<W>x<H>` | See "Presented planes". |
 
+#### WinMac Lab
+
+Build with `bash tools/macos/build-launcher.sh` after setup. Select the executable in **Setup**. The first profile uses Series S and Compute. The Lab changes were measured on Apple family 10 (M5 Pro only).
+
+Metal RT and Hybrid require compatible external replacement shaders. To supply a pack, set `WINMAC_SHADERS_DIR` in the environment of the launcher process. The fork contains no private shader pack.
+
+The upstream viewport handles fit and stretch for both real and generated frames. `WINMAC_METAL_ASPECT_16_9` takes priority over the legacy Lab switch. `WINMAC_WINDOW_SIZE` controls the starting window independently of the title's output. Graphics offers optional sharpening and 4× filtering for repeating trilinear samplers. Experimental → Memory raises the Metal heap retention threshold to 14 GiB. The threshold controls when empty heaps are returned.
+
+**Controls → Native DualSense** is off by default in Lab. Enable it before launching to use the first USB or Bluetooth DualSense through macOS GameController. Disconnect it to return control to Wine. F10 adjusts feedback. USB audio and Wine rumble stay off in this mode. The PlayStation prompts switch works independently.
+
+In Lab, **Controls → PlayStation prompts** selects the game’s PlayStation icons on the supported build. Turn it off for Xbox icons. **Edit button mappings** saves keyboard and controller changes to the shared controls.ini, which reloads during play. F6 or Option+Esc releases the mouse in the PC layout.
+
+**Setup → Prepare recent pipelines** runs shader preparation without launching gameplay. The results go to a separate preparation text file in the logs folder. New scenes can still need additional pipelines. Normal launches automatically prepare the translation cache when needed.
+
+**Repair power lines** controls `WINMAC_WIRE_OVERLAY`. It redraws overhead wires after upscaling. Turn it off if wires appear too thick.
+
+During a session, **Capture lighting** waits four seconds before recording up to 12 frames beside the log. Hold the camera steady. Real and generated PPM images exclude the desktop and separate HUD. Temporal upscaling can also save colour and depth inputs. With interior fill active, the paired `fillN-before-rgb9e5` and `fillN-after-rgb9e5` files contain indirect light around a single fill dispatch. The binary files start with ASCII width and height followed by a newline and tightly packed little-endian pixels. Capture adds overhead and replaces matching filenames for the current session.
+
 ### Diagnostics of the picture
 
 All of these are off by default and only log; they change nothing else.
@@ -1085,3 +1103,15 @@ export WINMAC_GDK_BIN="$GDK/GXDK/bin/Scarlett"
 tools/macos/test-wine.sh -p winmac-formats --test gdk_bcpack -- --ignored --nocapture   # BCPack.dll packs, we unpack
 tools/macos/test-wine.sh -p winmac-hle --test gdk_xg -- --ignored --nocapture           # xg_xs.dll layouts and tiling vs ours
 ```
+
+**Controls → Fast controller polling · Experimental** sets `WINMAC_FAST_PAD=1` on the next launch. While a host controller occupies an XInput slot, the shared input thread requests a 4 ms sleep between polls. Without a controller, or with the option off, it requests the original 8 ms. This also changes keyboard and mouse sampling while the pad is connected. Wine scheduling and the time spent handling input add to the interval. This option cannot change the controller’s own report rate. It defaults to off.
+
+**Graphics → Texture filters, HDR and XDR → Native HDR** requests the game’s 10-bit HDR signal in a temporary settings copy. Use 1080p output and Linear or Nearest window scaling on an HDR display. For smoother motion, enable **Frame generation** with MetalFX temporal or FSR 4 Lite. MetalFX interpolates the 10-bit picture before the HDR conversion and UI overlay. HDR suspends motion projection, same-queue interpolation and XDR highlights for the session. The standard WMF1 capture tool only supports SDR.
+
+**Motion and detail → Frame generation options → Motion projection** uses upstream motion projection on supported M5 hardware when frame generation is active. Turn it off to use MetalFX interpolation throughout. **Distant scenery flicker fix** waits for the GPU before culling. It can reduce FPS and defaults to off.
+
+**Graphics → Render scale** also offers 50–57% for testing. At 1080p the 50% option renders the scene at 960 × 544. Thin lines can soften at lower scales.
+
+Use **F10** for motion blur. Frame spacing is automatic by default. Older profiles keep manual 120 Hz spacing and motion blur overrides until you remove them under **Advanced → Saved overrides**.
+
+**Advanced → Rendering → Parallel RT geometry** sets `WINMAC_METAL_RT_OVERLAP=1`. Lab enables it by default for Metal RT unless the profile explicitly disables it. Hybrid remains opt-in. Compute ignores this setting. Consecutive decode jobs or triangle position copies may overlap when they write increasing, non-overlapping ranges of the same dedicated buffer and the inputs are separate. A change of job type keeps the barrier, including the transition from decoding to copying positions. The structure builder still waits for the compute encoder's fence. Run `tools/macos/tests/rt-overlap.sh` to check the range predicate and compare GPU output against serialised dispatches.

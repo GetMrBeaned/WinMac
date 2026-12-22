@@ -10,7 +10,7 @@
 # This script moves it to v4.7 when it is run again, and changes nothing until every step before the bridge is
 # done. WINMAC_FSR4_PORT=3.2 keeps (or installs) the v3.2 release instead.
 # Safe to run again: a folder that is there already is kept, and only what is missing is made.
-# Needs macOS 26 or newer, Xcode's Metal toolchain (xcodebuild -downloadComponent MetalToolchain), Python 3, Rosetta
+# Needs macOS 26 or newer, Command Line Tools (full Metal toolchain for modes beyond Lite), Python 3, Rosetta
 # and the Windows compiler setup.sh installs. Nothing here is from the game. The model data is AMD's, as that
 # release distributes it: check its terms for your use.
 set -eu
@@ -19,6 +19,10 @@ repo=$(cd "$here/../../.." && pwd)
 [ -f "$repo/tools/macos/host-banner.sh" ] && sh "$repo/tools/macos/host-banner.sh" "$repo" >&2 || true
 legacy="$HOME/Library/Application Support/fsr4-native-macos"
 port="${WINMAC_FSR4_PORT:-4.7}"
+if ! xcrun -f metal >/dev/null 2>&1; then
+    port="${WINMAC_FSR4_PORT:-3.2}"
+    [ "$port" = 3.2 ] || { echo "fsr4: v4.7 requires the Metal compiler. Use 3.2 for runtime compilation." >&2; exit 1; }
+fi
 case "$port" in
     4.7) sha=089e0ca4e0d5045406e2b8fe5a0c47d2b0fdce89beb9abbf58168b2d3b904e7c; size=31 ;;
     3.2) sha=fe224feb7a7a716ff54ff728292a48991d2c0f9edca345e0f89acd07468d44a3; size=30 ;;
@@ -45,7 +49,6 @@ if [ -z "$arm64_cc" ]; then
     done
 fi
 
-xcrun -f metal >/dev/null 2>&1 || { echo "fsr4: Xcode's Metal toolchain is missing: xcodebuild -downloadComponent MetalToolchain" >&2; exit 1; }
 if [ ! -x "$cc" ] && [ ! -x "$arm64_cc" ]; then
     echo "fsr4: no Windows compiler at $cc: run ./setup.sh or tools/macos/setup-arm64.sh first (or set WINDOWS_CC)" >&2
     exit 1
@@ -73,6 +76,18 @@ else
     unzip -q "$tmp/fsr4.zip" -d "$tmp/x"
     mkdir -p "$(dirname "$root")"
     mv "$tmp/x/fsr4-mac-v$port-crossover" "$root"
+fi
+
+if ! xcrun -f metal >/dev/null 2>&1; then
+    echo "fsr4: preparing Lite for runtime Metal compilation"
+    python3 -I -B "$here/source-graphs.py" "$root"
+    python3 -I -B "$here/source-graphs.py" "$root" 2160
+    WINMAC_FSR4_ROOT="$root" WINMAC_FSR4_MODE=lite WINMAC_FSR4=1 sh "$here/smoke.sh"
+    WINMAC_TEST_QHD=1 WINMAC_FSR4_ROOT="$root" WINMAC_FSR4_MODE=lite WINMAC_FSR4=1 sh "$here/smoke.sh"
+    WINMAC_FSR4_ROOT="$root" WINMAC_BUILD_FSR4=1 sh "$repo/tools/macos/metal-bridge.sh" "$repo/target/metal-fsr4" "$cc"
+    printf '%s\n' "$root" > "$repo/target/metal-fsr4/fsr4-root"
+    echo "fsr4: Lite is ready for 1080p and 1440p"
+    exit 0
 fi
 
 # The game's upscale has reversed depth, render-size motion without jitter and asks for auto exposure (ae1); the

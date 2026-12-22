@@ -1,4 +1,12 @@
-# WinMac
+# WinMac Lab
+
+This community fork builds on WinMac 0.1.15. The **lab** branch adds a separate Mac launcher, graphics controls, controller options and performance diagnostics. The **main** branch tracks upstream.
+
+After completing the standard setup below, run `bash tools/macos/build-launcher.sh` from the checkout. Open **WinMac Lab** in your home Applications folder and select your own executable in **Setup**. The launcher stores profiles locally. Game files, additional shader packs, FSR models and optional artwork are separate downloads or local inputs.
+
+Lab changes were tested on Apple family 10 (M5 Pro only). Start with Compute. See the [Lab settings](docs/macos.md#winmac-lab) for details.
+
+## Upstream WinMac guide
 
 ![WinMac: a program window above the layers WinMac, Wine with D3DMetal, Metal and Apple Silicon](docs/images/banner.svg)
 

@@ -271,6 +271,17 @@ fn stand_in(title: HWND, ex_style: u32, style: u32, x: i32, y: i32, width: i32, 
     if title.is_null() {
         return;
     }
+    // Keep the visible window independent of the title's render targets. Leave
+    // helper windows and Windows' default sizing alone.
+    let (width, height) = if width >= 1280 && height >= 720 {
+        std::env::var("WINMAC_WINDOW_SIZE")
+            .ok()
+            .as_deref()
+            .and_then(parse_window_limit)
+            .unwrap_or((width, height))
+    } else {
+        (width, height)
+    };
     let (x, y, width, height) = if secondary_asked() {
         let Some(area) = secondary_work_area() else {
             tracing::error!(

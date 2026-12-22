@@ -169,6 +169,20 @@ source = source[:start] + """    bool run(NSArray<NSString *> *, std::string &er
 if "NSTask" in source or "executableURL" in source:
     sys.exit("Unexpected external task runner in native FSR runtime")
 path.write_text(source)
+# Lite can use source graphs on Macs with only Command Line Tools.
+if not v5:
+    path = out / "fsr412_session.inc"
+    source = path.read_text()
+    loader = 'auto lib=[device_ newLibraryWithURL:[NSURL fileURLWithPath:ns(buildDir_+"/"+key+"/"+utf8(entry[@"library"]))] error:&e];'
+    assert source.count(loader) == 1
+    path.write_text(source.replace(loader, """NSString *file=ns(buildDir_+"/"+key+"/"+utf8(entry[@"library"]));
+        id<MTLLibrary> lib=nil;
+        if ([file.pathExtension isEqualToString:@"metal"]) {
+            NSString *msl=[NSString stringWithContentsOfFile:file encoding:NSUTF8StringEncoding error:&e];
+            MTLCompileOptions *opts=[MTLCompileOptions new];
+            opts.languageVersion=MTLLanguageVersion2_3;
+            if (msl) lib=[device_ newLibraryWithSource:msl options:opts error:&e];
+        } else lib=[device_ newLibraryWithURL:[NSURL fileURLWithPath:file] error:&e];"""))
 PY
 [ "$check" = 0 ] || exit 0
 

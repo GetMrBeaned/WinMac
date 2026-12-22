@@ -276,7 +276,14 @@ fn resolution((rx, ry): (u32, u32), (uw, uh): (u32, u32), pool_px: Option<u64>, 
     // Series S upscales with FSR4 (type 7, chosen at +0x7e93f0 when capability bit 0x40 is set), which only ships
     // 1920x1080 tables: any other output logs "maxUpscaleSize must be 1920x1080" and divides by zero at +0x28f03e8.
     // Take the title's own upscaler (type 6, what Series X uses) instead.
-    if (rx, ry) != (1920, 1080) && read(0x7e9426, 3) != Some(hex("909090")) {
+    // The host temporal replacement has its own QHD graphs. Leave the picker
+    // intact for the loader's checked FidelityFX override in this case only.
+    let host_qhd = (rx, ry) == (2560, 1440)
+        && std::env::var("WINMAC_UPSCALER").as_deref() == Ok("metalfx")
+        && std::env::var("WINMAC_GPU").as_deref() == Ok("metal")
+        && std::env::var("WINMAC_FIDELITYFX_METALFX").as_deref() == Ok("temporal")
+        && std::env::var("WINMAC_FSR4").as_deref() == Ok("1");
+    if !host_qhd && (rx, ry) != (1920, 1080) && read(0x7e9426, 3) != Some(hex("909090")) {
         p.push((0x7e9426, hex("0f45c1"), hex("909090")));
     }
     // UI_SIZE is the output size, except on Series S (flag +0xa9438f4) where +0x1de411f takes a fixed 3840x2160 and the

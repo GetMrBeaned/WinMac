@@ -26,7 +26,11 @@ In WinMac.app the same is **System → FSR 4 upscaler → Install FSR 4**, offer
 once WinMac itself is set up. **Skip for now** puts it off; the panel keeps an
 **Install** button, and **Reinstall** once it is there.
 
-One command, safe to run again. It needs macOS 26 or newer, Xcode with the
+WinMac Lab offers **Graphics → Display and upscaling → Upscaler → FSR 4 Lite** at 1920 × 1080. WinMac Lab also offers **Game output → 2560 × 1440 · FSR 4 Lite** on Series S. The default input of 1120 × 630 (43.75%) has a similar pixel count to 1080p Balanced. The FSR 4 render size menu also offers 1088 × 612, 1056 × 594 and 1024 × 576. The HUD uses a separate plane. With native HDR, Repair power lines checks both ends of short gaps in the PQ image before display conversion. Lower output sizes use MetalFX temporal. Frame generation stays available in either temporal mode.
+
+With only Command Line Tools, the Lab installer prepares the v3.2 Lite model and its 1080 and 2160 tier Metal source graphs. It verifies the two generator scripts and writes separate copies for the runtime path. Metal compiles the kernels when the graph is loaded. The GPU smoke check must pass before the bridge builds. A first launch can pause while the pipelines compile.
+
+The full installation supports five modes with v3.2 and seven with v4.7. It needs macOS 26 or newer, Xcode with the
 Metal toolchain (`xcodebuild -downloadComponent MetalToolchain`), Python 3,
 Rosetta and a finished `./setup.sh`. It
 
@@ -88,11 +92,7 @@ MetalFX temporal upscales.
 
 FSR 4 takes MetalFX temporal's place on the title's own FidelityFX upscale,
 with the same color, depth, motion and jitter, at whatever render size is set
-(`WINMAC_UPSCALER_MODE`; Balanced by default). The graphs are for 1920 × 1080
-output; the Lite model also gets its 2160 tier, for outputs above that (the
-Series X profile at 2560 × 1440 with `WINMAC_UPSCALER=metalfx`: seen running on
-an M5 Pro, Apple family 10, at 1484 × 834 to 2560 × 1440; the full models fall
-back to MetalFX temporal there). A run that uses it logs `winmac_metal: first FSR 4 frame encoded
+(`WINMAC_UPSCALER_MODE`; Balanced by default). Lite uses the 1080 tier for 1920 × 1080 and the 2160 tier for 2560 × 1440. For the latter, the Lab preset sets `WINMAC_OUTPUT=2560x1440 WINMAC_UPSCALER=metalfx WINMAC_RENDER_SIZE=1120x630` with Metal temporal replacement and FSR 4 enabled. Confirm `first FSR 4 frame encoded 1120x630 -> 2560x1440` in the log. Run `WINMAC_TEST_QHD=1 WINMAC_FSR4_MODE=lite sh tools/macos/fsr4/smoke.sh` for a standalone check. Full models fall back to MetalFX temporal above 1080p. A 1080p run logs `winmac_metal: first FSR 4 frame encoded
 <render size> -> 1920x1080`; a frame the adapter refuses logs
 `winmac_fsr4: fallback (<reason>)` and MetalFX temporal upscales it.
 

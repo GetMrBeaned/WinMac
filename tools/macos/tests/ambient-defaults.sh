@@ -46,6 +46,7 @@ check() {
         exit 1
     fi
 }
+check 1/estimate:1.5/1/1/1/1 RAYS=compute WINMAC_AMBIENT=estimate:1.5
 check 1/estimate/1/1/1/1
 check 1/estimate/1/1/1/1 RAYS=0
 check 0/estimate/1/1/1/1 RAYS=0 WINMAC_METAL_AMBIENT_DEPTH_CACHE=0

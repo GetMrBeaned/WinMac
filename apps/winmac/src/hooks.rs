@@ -990,3 +990,74 @@ fn first_person_stub_preserves_regs_and_embeds_targets() {
     // Epilogue: pop r11..r8, rdx, rcx, rax, popfq, ret
     assert!(stub.ends_with(&[0x41, 0x5B, 0x41, 0x5A, 0x41, 0x59, 0x41, 0x58, 0x5A, 0x59, 0x58, 0x9D, 0xC3]));
 }
+
+static PROFILE_COPY: AtomicUsize = AtomicUsize::new(0);
+static QUALITY: OnceLock<(usize, [Option<u32>; 5])> = OnceLock::new();
+
+fn requested_quality(value: &str) -> Option<u32> {
+    ["Low", "Medium", "High"].iter().position(|s| *s == value).map(|n| n as u32)
+}
+
+extern "system" fn copy_profile(dst: usize, src: usize) -> usize {
+    type CopyProfile = extern "system" fn(usize, usize) -> usize;
+    // SAFETY: installed only on the verified settings assignment function.
+    let copy: CopyProfile = unsafe { std::mem::transmute(PROFILE_COPY.load(Ordering::Acquire)) };
+    let result = copy(dst, src);
+    let Some(&(base, levels)) = QUALITY.get() else { return result };
+    if result != dst || dst == src || dst == 0 {
+        return result;
+    }
+    // SAFETY: assignment has initialized the destination's system collection at +0x450.
+    // Validate both embedded types before accessing their five 32-bit enum fields.
+    unsafe {
+        let settings = (dst + 0x450) as *mut u8;
+        let word = |offset| settings.add(offset).cast::<u32>();
+        if settings.add(0x10).cast::<usize>().read() != base + 0x65585b8
+            || settings.add(0x90).cast::<usize>().read() != base + 0x65585c8 {
+            return result;
+        }
+        let fields = [0x58, 0xa8, 0x88, 0x190, 0x84].map(word);
+        let before = fields.map(|p| p.read());
+        if !matches!(before, [0..=3, 0..=3, 0..=4, 0..=3, 0..=3]) {
+            return result;
+        }
+        for (field, level) in fields.into_iter().zip(levels) {
+            if let Some(value) = level {
+                field.write(value);
+            }
+        }
+        tracing::warn!("Series S quality applied GI/BVH/volume/light/texture {before:?} -> {:?}", fields.map(|p| p.read()));
+    }
+    result
+}
+
+pub fn quality_preview(base: usize, image_size: usize) {
+    // Require the known settings layout and verify the entry bytes below.
+    if std::env::var("WINMAC_CONSOLE").as_deref() != Ok("series-s") || !resize_matches(base, image_size) {
+        return;
+    }
+    let level = |key: &str| requested_quality(&std::env::var(format!("WINMAC_XML_{key}")).unwrap_or_default());
+    // Both Medium and High BVH overran the Series S startup pool. Keep its slot
+    // read-only in the diagnostic tuple, even for older launcher profiles.
+    let levels = [
+        level("globalIlluminationQuality"),
+        None,
+        level("volumetricsQuality"),
+        level("volumetricsLightingQuality"),
+        // Graphics starts at +0x10 and textureQuality is +0x74 within it.
+        (std::env::var("WINMAC_HIGH_TEXTURES").as_deref() == Ok("1")).then_some(2),
+    ];
+    let Ok(session) = std::env::var("WINMAC_SETTINGS_SESSION") else { return };
+    if levels == [None; 5] || session.len() != 32 || !session.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return;
+    }
+    let profile = winmac_game::hooks::Function {
+        rva: 0x1d70750,
+        entry: &[0x56, 0x57, 0x48, 0x83, 0xec, 0x28],
+        rip_relative: &[],
+    };
+    let group = [("quality profile", &profile, copy_profile as *const () as usize, &PROFILE_COPY)];
+    if group_matches(base, &group) && QUALITY.set((base, levels)).is_ok() && place_group(base, &group) {
+        tracing::warn!("quality preview GI/BVH/volume/light/texture {levels:?}");
+    }
+}
