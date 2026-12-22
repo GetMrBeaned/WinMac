@@ -183,7 +183,7 @@ feedback and audio on Apple Silicon and Rosetta, plus launcher settings timings.
 is a local text file of normalized peak amplitudes, one per line. All waveforms and devices are simulated.
 
 
-Build both halves of the bridge together (ABI 34). With the controller paired in macOS or attached by USB, run
+Build both halves of the bridge together (ABI 40). With the controller paired in macOS or attached by USB, run
 
 ```bash
 sh tools/macos/metal-bridge.sh target/metal /opt/homebrew/bin/x86_64-w64-mingw32-gcc
@@ -1052,7 +1052,7 @@ In Lab, **Controls → PlayStation prompts** selects the game’s PlayStation ic
 
 **Setup → Prepare recent pipelines** runs shader preparation without launching gameplay. The results go to a separate preparation text file in the logs folder. New scenes can still need additional pipelines. Normal launches automatically prepare the translation cache when needed.
 
-**Repair power lines** controls `WINMAC_WIRE_OVERLAY`. It redraws overhead wires after upscaling. Turn it off if wires appear too thick.
+**Repair power lines** controls `WINMAC_WIRE_OVERLAY`. It records wire coverage immediately after the game draws wires and applies it to the upscaled picture. It follows the game’s opacity as wires fade into the distance.
 
 During a session, **Capture lighting** waits four seconds before recording up to 12 frames beside the log. Hold the camera steady. Real and generated PPM images exclude the desktop and separate HUD. Temporal upscaling can also save colour and depth inputs. With interior fill active, the paired `fillN-before-rgb9e5` and `fillN-after-rgb9e5` files contain indirect light around a single fill dispatch. The binary files start with ASCII width and height followed by a newline and tightly packed little-endian pixels. Capture adds overhead and replaces matching filenames for the current session.
 
@@ -1106,7 +1106,7 @@ tools/macos/test-wine.sh -p winmac-hle --test gdk_xg -- --ignored --nocapture   
 
 **Controls → Fast controller polling · Experimental** sets `WINMAC_FAST_PAD=1` on the next launch. While a host controller occupies an XInput slot, the shared input thread requests a 4 ms sleep between polls. Without a controller, or with the option off, it requests the original 8 ms. This also changes keyboard and mouse sampling while the pad is connected. Wine scheduling and the time spent handling input add to the interval. This option cannot change the controller’s own report rate. It defaults to off.
 
-**Graphics → Texture filters, HDR and XDR → Native HDR** requests the game’s 10-bit HDR signal in a temporary settings copy. Use 1080p output and Linear or Nearest window scaling on an HDR display. For smoother motion, enable **Frame generation** with MetalFX temporal or FSR 4 Lite. MetalFX interpolates the 10-bit picture before the HDR conversion and UI overlay. HDR suspends motion projection, same-queue interpolation and XDR highlights for the session. The standard WMF1 capture tool only supports SDR.
+**Native HDR** uses `WINMAC_HDR=1` and requests HDR10 in a temporary settings copy. The display’s available headroom sets the peak brightness. HDR takes priority over XDR highlights. Lab suspends motion projection and same-queue interpolation while HDR is active.
 
 **Motion and detail → Frame generation options → Motion projection** uses upstream motion projection on supported M5 hardware when frame generation is active. Turn it off to use MetalFX interpolation throughout. **Distant scenery flicker fix** waits for the GPU before culling. It can reduce FPS and defaults to off.
 

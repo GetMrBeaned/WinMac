@@ -436,7 +436,7 @@ struct Profile: Codable, Identifiable {
         f["WINMAC_LOG"] = "warn,winmac_gpu::metal=info"
         f["WINMAC_METALFX_FG"] = bit(generation && temporalScaler)
         if highTextures == true { f["WINMAC_HIGH_TEXTURES"]="1" }
-        if hdrActive { f["WINMAC_NATIVE_HDR"]="1" }
+        if hdrActive { f["WINMAC_HDR"]="1" }
         else if xdr == true { f["WINMAC_XDR"]="1" }
         if sceneryFix == true { f["WINMAC_WAIT_FOR_CULL"]="1" }
         if f["WINMAC_METALFX_FG"] == "1" {
@@ -1003,7 +1003,7 @@ struct Options:View {
                 }
             }
             toggle("Repair power lines",Binding(get:{p.repairWires},set:{p.setWires($0)}))
-            note("Redraws overhead wires at output resolution after FSR 4 or MetalFX upscaling. Turn off if wires look too thick.")
+            note("Restores thin wires in the upscaled picture and follows their fade into the distance. Turn off if wires look too thick.")
         }
     }
     var textures:some View {
@@ -1026,7 +1026,7 @@ struct Options:View {
             if p.nativeHDR == true && !p.hdrActive {
                 note("Native HDR is inactive. Use 1080p or FSR 4 at 1440p with linear or nearest window scaling.")
             } else {
-                note("Uses the game’s 10-bit HDR picture with a 1,000-nit target. Applies to this launch only and takes priority over XDR highlights.")
+                note("Uses the game’s HDR10 picture and the display’s available brightness range. Applies to this launch only and takes priority over XDR highlights.")
             }
             toggle("XDR highlights · Experimental",choice(\.xdr)).disabled(p.hdrActive)
             note("Brightens highlights on compatible screens. The source is SDR, so clipped detail stays clipped. White HUD elements may also brighten.")
@@ -1326,7 +1326,7 @@ func flagName(_ key:String) -> String {
                  "WINMAC_SUBRENDER_LPT":"Dynamic CPU scheduling","WINMAC_LIGHTING_SPLIT":"Parallel lighting",
                  "WINMAC_METAL_F16_RNE":"Native FP16 conversion","WINMAC_WEATHER_FIX":"Dynamic weather",
                  "WINMAC_RAIN_FIX":"Free-roam rain","WINMAC_HITCH_MS":"Stutter threshold",
-                 "WINMAC_METALFX_AUTO_EXPOSURE":"Automatic exposure","WINMAC_ULTRAWIDE":"16∶10 output","WINMAC_WINE_ARM64":"Native ARM64 Wine","WINMAC_FINE_TEXTURES":"Finer textures","WINMAC_HIGH_TEXTURES":"High textures","WINMAC_NATIVE_HDR":"Native HDR","WINMAC_XDR":"XDR highlights","WINMAC_METAL_RT_OVERLAP":"Parallel RT geometry","WINMAC_FG_EVEN":"Even frame spacing","WINMAC_FG_CUT_GUARD":"Camera cut protection","WINMAC_METAL_WIRE_EARLY":"Fast wire check","RAYS":"Ray tracing","WINMAC_UPSCALER_MODE":"Render scale","WINMAC_METAL_BUDGET_GB":"Metal RAM budget","WINMAC_METALFX_SHARPNESS":"Sharpening","WINMAC_METAL_TILE_AF":"Texture filtering","WINMAC_AMBIENT":"Interior fill","WINMAC_AMBIENT_FLOOR":"Minimum light",
+                 "WINMAC_METALFX_AUTO_EXPOSURE":"Automatic exposure","WINMAC_ULTRAWIDE":"16∶10 output","WINMAC_WINE_ARM64":"Native ARM64 Wine","WINMAC_FINE_TEXTURES":"Finer textures","WINMAC_HIGH_TEXTURES":"High textures","WINMAC_HDR":"Native HDR","WINMAC_XDR":"XDR highlights","WINMAC_METAL_RT_OVERLAP":"Parallel RT geometry","WINMAC_FG_EVEN":"Even frame spacing","WINMAC_FG_CUT_GUARD":"Camera cut protection","WINMAC_METAL_WIRE_EARLY":"Fast wire check","RAYS":"Ray tracing","WINMAC_UPSCALER_MODE":"Render scale","WINMAC_METAL_BUDGET_GB":"Metal RAM budget","WINMAC_METALFX_SHARPNESS":"Sharpening","WINMAC_METAL_TILE_AF":"Texture filtering","WINMAC_AMBIENT":"Interior fill","WINMAC_AMBIENT_FLOOR":"Minimum light",
                  "WINMAC_AMBIENT_LEFT":"Steady lighting","WINMAC_AMBIENT_GUARD":"Camera turn guard",
                  "WINMAC_METAL_ASPECT":"Aspect ratio","WINMAC_METAL_FPS_OVERLAY":"FPS counter",
                  "WINMAC_METAL_PRESENT_FILTER":"Window scaling","WINMAC_DRAW_SCALE":"Draw distance",
@@ -1521,7 +1521,7 @@ extension Profile {
         p.adaptiveSharp=f["WINMAC_TEMPORAL_DETAIL"]=="2"
         p.armWine=on("WINE_ARM64")
         p.highTextures=on("HIGH_TEXTURES")
-        p.nativeHDR=on("NATIVE_HDR")
+        p.nativeHDR=on("HDR") || on("NATIVE_HDR")
         p.xdr=on("XDR")
         p.cutGuard=on("FG_CUT_GUARD")
         p.evenFrames=on("FG_EVEN")
@@ -2030,7 +2030,7 @@ func check() throws {
     qhd.fixedWindow=true
     precondition(qhd.flags["WINMAC_UPSCALER"]=="metalfx" && qhd.flags["WINMAC_FSR4"]=="1")
     precondition(qhd.flags["WINMAC_RENDER_SIZE"]=="1120x630" && qhd.flags["WINMAC_OUTPUT"]=="2560x1440")
-    precondition(qhd.flags["WINMAC_WINDOW_SIZE"]=="2560x1440" && qhd.flags["WINMAC_NATIVE_HDR"]=="1")
+    precondition(qhd.flags["WINMAC_WINDOW_SIZE"]=="2560x1440" && qhd.flags["WINMAC_HDR"]=="1")
     precondition(Profile.restored(qhd.flags,name:"QHD")?.flags==qhd.flags)
     for size in Profile.qhdSizes {
         qhd.exactBase=size
@@ -2284,7 +2284,7 @@ func check() throws {
     var hdrTest=Profile(name:"HDR")
     hdrTest.xdr=true
     hdrTest.nativeHDR=true
-    precondition(hdrTest.flags["WINMAC_NATIVE_HDR"]=="1" && hdrTest.flags["WINMAC_XDR"]==nil)
+    precondition(hdrTest.flags["WINMAC_HDR"]=="1" && hdrTest.flags["WINMAC_XDR"]==nil)
     precondition(Profile.restored(hdrTest.flags,name:"HDR")?.hdrActive == true)
     hdrTest.generation=true
     hdrTest.metal4=true
@@ -2294,12 +2294,12 @@ func check() throws {
         hdrTest.scaler=scaler
         hdrTest.fsrMetal4FG=true
         let combined=hdrTest.flags
-        precondition(combined["WINMAC_NATIVE_HDR"]=="1" && combined["WINMAC_METALFX_FG"]=="1")
+        precondition(combined["WINMAC_HDR"]=="1" && combined["WINMAC_METALFX_FG"]=="1")
         precondition(combined["WINMAC_METALFX_FG_PROJECT"]=="0" && combined["WINMAC_MTL4_FX"]==(scaler=="fsr4" ? nil : "0"))
         precondition(Profile.restored(combined,name:"HDR FG")?.hdrActive == true)
     }
     hdrTest.presentation="metalfx"
-    precondition(hdrTest.flags["WINMAC_NATIVE_HDR"]==nil)
+    precondition(hdrTest.flags["WINMAC_HDR"]==nil)
     let hdrFixture=fixture.replacingOccurrences(of:"</rage__fwSystemSettingsCollection>",with:#"<hdr value="false" /></rage__fwSystemSettingsCollection>"#)
     try hdrFixture.write(to:original,atomically:true,encoding:.utf8)
     let hdrCopy=try GameXML.stage([:],in:dir,hdr:true)!
@@ -2473,8 +2473,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>local.winmac.lab</string>
 <key>CFBundleName</key><string>WinMac Lab</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>54</string>
-<key>CFBundleShortVersionString</key><string>1.25.0</string>
+<key>CFBundleVersion</key><string>55</string>
+<key>CFBundleShortVersionString</key><string>1.25.1</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

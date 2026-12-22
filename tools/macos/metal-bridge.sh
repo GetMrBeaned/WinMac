@@ -180,7 +180,7 @@ typedef uint32_t NTSTATUS;
 typedef uint64_t u64;
 
 // Raised whenever an entry, an argument struct or a stream command changes.
-#define ABI 38
+#define ABI 40
 
 static id<MTLDevice> device;
 static id<MTLCommandQueue> queue;
@@ -774,7 +774,6 @@ static BOOL present_mtl4_body(
 // made once. `completion` and `errors` are PE words this library writes.
 // `cache`: the folder for the shader cache (a POSIX path; empty: none unless the environment names one).
 struct init_args { u64 abi, ok, completion, errors, gpu_ns, max_buffer, working_set, unified, max_samplers, flags, host_flags; char name[64]; char err[128]; char cache[512]; };
-static BOOL native_hdr_requested(void);
 static NTSTATUS init(void *p)
 {
     struct init_args *a = p;
@@ -816,8 +815,8 @@ static NTSTATUS init(void *p)
                 const char *opt = getenv("WINMAC_METALFX_FG_PROJECT");
                 const char *budget = getenv("WINMAC_FRAME_BUDGET");
                 fg_project_adaptive = budget && !strcmp(budget, "adaptive");
-                fg_project_enabled = !native_hdr_requested() && opt && !strcmp(opt, "1") && gpu_family == 1010;
-                fg_ui_split_enabled = !native_hdr_requested() && fg_ui_split_env(fg_project_enabled, getenv("WINMAC_METALFX_FG_UI_SPLIT"));
+                fg_project_enabled = opt && !strcmp(opt, "1") && gpu_family == 1010;
+                fg_ui_split_enabled = fg_ui_split_env(fg_project_enabled, getenv("WINMAC_METALFX_FG_UI_SPLIT"));
             }
 #endif
         }
@@ -1242,103 +1241,12 @@ static void install_left_title(NSWindow *window)
     [container resizeForWindow:nil];
 }
 
+#include "hdr.h"
+static void make_buttons(void);
 #include "layer-hud.h"
 
 #include "lab-buttons.h"
 
-static id<MTLRenderPipelineState> make_present_pipeline(void)
-{
-    if (present_pipeline) return present_pipeline;
-    NSError *e = nil;
-    const char *wire = getenv("WINMAC_METAL_WIRE_GAPS");
-    MTLCompileOptions *options = nil;
-    if (wire && (!strcmp(wire, "1") || !strcmp(wire, "2"))) {
-        options = [MTLCompileOptions new];
-        const char *earlyCheck = getenv("WINMAC_METAL_WIRE_EARLY");
-        BOOL early = *wire == '2' && earlyCheck && !strcmp(earlyCheck, "1");
-        options.preprocessorMacros = @{@"WINMAC_WIRE_GAPS": @(*wire - '0'), @"WIRE_EARLY": @(early)};
-    }
-    if (layer.pixelFormat == MTLPixelFormatRGBA16Float) {
-        if (!options) options = [MTLCompileOptions new];
-        NSMutableDictionary *macros = [options.preprocessorMacros mutableCopy] ?: [NSMutableDictionary new];
-        macros[native_hdr ? @"LAB_NATIVE_HDR" : @"LAB_XDR"] = @1;
-        options.preprocessorMacros = macros;
-    }
-    id<MTLLibrary> library = [device newLibraryWithSource:PRESENT_SOURCE options:options error:&e];
-    if (!library) {
-        fprintf(stderr, "winmac_metal: present shader failed: %s\n", e.localizedDescription.UTF8String ?: "?");
-        return nil;
-    }
-    MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
-    d.vertexFunction = [library newFunctionWithName:@"present_vertex"];
-    d.fragmentFunction = [library newFunctionWithName:@"present_fragment"];
-    d.colorAttachments[0].pixelFormat = layer.pixelFormat;
-    present_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-    if (present_pipeline) make_buttons();
-    d.fragmentFunction = [library newFunctionWithName:@"present_linear_fragment"];
-    present_linear_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-    if (layer.pixelFormat != MTLPixelFormatBGRA8Unorm && getenv("WINMAC_METAL_FRAME_LEVELS")) {
-        d.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
-        levels_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-        d.colorAttachments[0].pixelFormat = layer.pixelFormat;
-    }
-    if (native_hdr) {
-        d.fragmentFunction = [library newFunctionWithName:@"pq_nearest"];
-        pq_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-        d.fragmentFunction = [library newFunctionWithName:@"pq_linear"];
-        pq_linear_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-        if (!pq_pipeline || !pq_linear_pipeline)
-            fprintf(stderr, "winmac_metal: HDR pipeline failed: %s\n", e.localizedDescription.UTF8String);
-    }
-    // Reject inconsistent intermediate colors in the existing presentation
-    // pass, before drawing the HUD. Only the guard reads both rendered frames.
-    const char *guard = getenv("WINMAC_METALFX_FG_GUARD");
-    if (!native_hdr && guard && !strcmp(guard, "1")) {
-        d.fragmentFunction = [library newFunctionWithName:@"fg_guard_fragment"];
-        fg_guard_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-        d.fragmentFunction = [library newFunctionWithName:@"fg_guard_split_fragment"];
-        fg_guard_split_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-        const char *edge = getenv("WINMAC_METALFX_FG_EDGE");
-        if (edge && !strcmp(edge, "1")) {
-            d.fragmentFunction = [library newFunctionWithName:@"fg_edge_fragment"];
-            fg_edge_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-            d.fragmentFunction = [library newFunctionWithName:@"fg_edge_split_fragment"];
-            fg_edge_split_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-            fprintf(stderr, "winmac_metal: FG motion edge guard %s\n",
-                    fg_edge_pipeline ? "enabled" : (e.localizedDescription.UTF8String ?: "unavailable"));
-        }
-        fprintf(stderr, "winmac_metal: FG color guard %s\n",
-                fg_guard_pipeline ? "enabled" : (e.localizedDescription.UTF8String ?: "unavailable"));
-    }
-    // The overlay plane over it: lerp by the overlay's alpha (composite.rs).
-    d.fragmentFunction = [library newFunctionWithName:@"overlay_fragment"];
-    d.colorAttachments[0].blendingEnabled = YES;
-    d.colorAttachments[0].sourceRGBBlendFactor = MTLBlendFactorSourceAlpha;
-    d.colorAttachments[0].destinationRGBBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
-    d.colorAttachments[0].sourceAlphaBlendFactor = MTLBlendFactorZero;
-    d.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorOne;
-    overlay_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-    // Live FPS HUD overlay (drawn on top of game & UI overlay).
-    d.vertexFunction = [library newFunctionWithName:@"fps_hud_vertex"];
-    d.fragmentFunction = [library newFunctionWithName:@"fps_hud_fragment"];
-    fps_hud_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-    // The layer's own panels (entry 18): the counter's rectangle, a texture's texels in it.
-    d.fragmentFunction = [library newFunctionWithName:@"panel_fragment"];
-    d.colorAttachments[0].blendingEnabled = NO;
-    panel_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-    return present_pipeline;
-}
-
-// 3: presents frame `frame`: texture `texture` scaled to the drawable, or a
-// clear to a colour that moves with the frame number when it is 0. The
-// present is committed behind everything submitted before it. `cpu_ns` is
-// the time in this call, `waited_ns` the part of it spent waiting for a
-// drawable. Every `refit` frames the drawable size follows the window.
-// WINMAC_METAL_PRESENT_FILTER=nearest (default) | linear | metalfx: how the title's output plane is scaled to the drawable.
-// metalfx is Apple's spatial scaler (MTLFXSpatialScaler), used only when the drawable is at least as big as the plane in both
-// directions (it cannot shrink); otherwise the present stays nearest. The plane is copied into the scaler's own tracked texture
-// first, behind the title's fence, because the scaler's encoder cannot wait on a fence.
-// What the environment asks for; the settings menu changes `present_filter_mode` while the title runs (entry 18).
 static int present_filter_env(void)
 {
     const char *e = getenv("WINMAC_METAL_PRESENT_FILTER");
@@ -2044,9 +1952,8 @@ static u64 motion_request(id<MTLTexture> depthTexture, id<MTLTexture> motionText
 #include "discord-presence.h"
 
 // `pipes_left` and `pipes_done`: the PE side's pipeline queue, for the counter's pipeline rows.
-struct present_args { u64 frame, refit, texture, overlay, ok, width, height, cpu_ns, waited_ns, pipes_left, pipes_done; };
+struct present_args { u64 frame, refit, texture, overlay, ok, width, height, cpu_ns, waited_ns, pipes_left, pipes_done, pq; };
 #include "lab-light-capture.h"
-
 static BOOL fg_drawable_fallback(void)
 {
     static dispatch_once_t once;
@@ -2065,21 +1972,6 @@ static NTSTATUS present(void *p)
         if (tl_phead && nowt - tl_pres[(tl_phead - 1) % 32] > 0.045 && nowt - tl_slow_at > 6.0 && nowt - tl_last_dump > 2.0) { tl_slow = 1; tl_slow_at = nowt; }
         tl_pres[tl_phead++ % 32] = nowt; os_unfair_lock_unlock(&tl_lock); }
     struct present_args *a = p;
-    // Series S HDR has an SDR UI and a PQ picture. Identify the picture by
-    // format, including the case where the title reverses the two planes.
-    BOOL pq = NO;
-    if (native_hdr && a->texture) {
-        id<MTLTexture> picture = OBJ(a->texture);
-        id<MTLTexture> other = a->overlay ? OBJ(a->overlay) : nil;
-        if (picture.pixelFormat == MTLPixelFormatRGBA8Unorm && other.pixelFormat == MTLPixelFormatRGB10A2Unorm) {
-            u64 tmp = a->texture; a->texture = a->overlay; a->overlay = tmp;
-            picture = other;
-        }
-        pq = picture.pixelFormat == MTLPixelFormatRGB10A2Unorm;
-        if (a->frame == 1 || a->frame % 600 == 0)
-            fprintf(stderr,"winmac_metal: native HDR frame=%llu PQ=%d source=%lu layer=%lu\n",
-                    a->frame, pq, (unsigned long)picture.pixelFormat, (unsigned long)layer.pixelFormat);
-    }
     atomic_fetch_add_explicit(&detail_frame, 1, memory_order_relaxed);
     // Observe every frame, even when the HUD is hidden. Only log once per second.
     static u64 last_report, quiet_since, completed;
@@ -2148,9 +2040,8 @@ static NTSTATUS present(void *p)
         MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
         pass.colorAttachments[0].texture = target;
         pass.colorAttachments[0].storeAction = MTLStoreActionStore;
-        id<MTLRenderPipelineState> pipeline = a->texture ? make_present_pipeline() : nil;
-        if (pq) pipeline = present_filter() == 1 ? pq_linear_pipeline : pq_pipeline;
-        if (!pipeline && (fps_overlay_enabled() || panels_shown)) make_present_pipeline();
+        id<MTLRenderPipelineState> pipeline = a->texture ? make_present_pipeline(a->pq) : nil;
+        if (!pipeline && (fps_overlay_enabled() || panels_shown)) make_present_pipeline(0);
         if (fit) {
             pass.colorAttachments[0].loadAction = MTLLoadActionClear;
             pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1);
@@ -2166,7 +2057,7 @@ static NTSTATUS present(void *p)
         // be committed in the order its fence waits were encoded, or one
         // waits for an update committed after it and the queue stalls.
         pthread_mutex_lock(&submit_lock);
-        if (!native_hdr && mtl4_cmd_active() && mtl4_fx_enabled() && !fg_project_enabled
+        if (mtl4_cmd_active() && mtl4_fx_enabled() && !fg_project_enabled
             && !replay_request(a->frame) && !frame_levels_on()) {
             if (present_mtl4_body(a, drawable, drawable_interp, target, fit, viewport,
                                   pipeline, start, before_fg, before_real, real_ns)) {
@@ -2174,7 +2065,7 @@ static NTSTATUS present(void *p)
             }
         }
         id<MTLTexture> src = a->texture ? OBJ(a->texture) : nil;
-        int filter = pipeline && !pq ? present_filter() : 0;
+        int filter = pipeline ? present_filter() : 0;
         id<MTLTexture> present_src = src;
         // The optional overlay is composited independently on both drawables
         // after interpolation. Only the game's final composite belongs in src.
@@ -2451,7 +2342,7 @@ static NTSTATUS present(void *p)
                                 // variants compare src against cur_c and leave HUD texels untouched.
                                 id<MTLRenderPipelineState> guard_pso = split ? fg_guard_split_pipeline : fg_guard_pipeline;
                                 id<MTLRenderPipelineState> edge_pso = split ? fg_edge_split_pipeline : fg_edge_pipeline;
-                                if (!pq && guard_pso && !reset_fg && (!split || src)) {
+                                if (guard_pso && !reset_fg && (!split || src)) {
                                     BOOL edge = edge_pso && risky && !projected;
                                     replayGuard = !split && !iscaled && !edge;
                                     uint32_t linear = filter == 1;
@@ -2647,8 +2538,8 @@ static NTSTATUS present(void *p)
         [encoder updateFence:fence afterStages:MTLRenderStageFragment];
         [encoder endEncoding];
         if (sample) lighting_copy(commands, plane, sample, @"real");
-        if (native_hdr && replay_request(a->frame)) {
-            // WMF1 expects BGRA8. A half-float HDR PSO cannot render into its target.
+        if (layer.pixelFormat != MTLPixelFormatBGRA8Unorm && replay_request(a->frame)) {
+            // WMF1 expects BGRA8. An HDR PSO cannot render into its target.
             fprintf(stderr, "frame capture unavailable: WMF1 requires SDR output\n");
         } else if (replay_request(a->frame)) {
             const char *folder = getenv("WINMAC_FRAME_DIR");
@@ -2668,7 +2559,7 @@ static NTSTATUS present(void *p)
                     replayGuard && !scaled ? fg_guard_pipeline : nil, fence, NO))
                 fprintf(stderr, "frame capture unavailable: check output directory, existing frame, plane and texture formats\n");
         }
-        int lv_frame = frame_levels_on() && pipeline && plane;
+        int lv_frame = frame_levels_on() && pipeline && plane && !hdr_on();
         if (lv_frame) frame_levels(commands, plane);
         NSMutableArray<id<MTLAllocation>> *pres_defer_unres = defer_unresident_take();
         [commands addCompletedHandler:^(id<MTLCommandBuffer> done) {
@@ -3703,7 +3594,7 @@ static NTSTATUS make_graphics(void *p)
             }
             if (a->kind == 2) three(json, "num_threads", a->threads);
             id<MTLRenderPipelineState> pipeline = wire_overlay_pipeline(first, a->kind == 2, a->topology, a->threads,
-                                                                        a->colors[0], a->blend[0], a->err, sizeof(a->err));
+                                                                        a->colors, a->blend, a->err, sizeof(a->err));
             a->convert_us = (now_ns() - t) / 1000;
             if (!pipeline) return 0;
             a->handle = hand_out(pipeline);
@@ -6677,15 +6568,15 @@ static NTSTATUS submit(void *p)
                 END_BLIT
                 break;
             case K_WIRE_RESOLVE: {
-                if (len != 7) { ok = 0; break; }
+                if (len != 11) { ok = 0; break; }
                 COMPUTE
                 if (compute_dirty) [compute memoryBarrierWithScope:MTLBarrierScopeBuffers | MTLBarrierScopeTextures];
                 RESET_COMPUTE_CACHE();
-                if (wire_resolve(compute, OBJ(o[0]), OBJ(o[1]), o)) compute_dirty = 0;
+                if (wire_resolve(compute, OBJ(o[0]), OBJ(o[1]), OBJ(o[2]), o)) compute_dirty = 0;
                 break;
             }
             case K_SPATIAL_UPSCALE: {
-                if (len != 7) { ok = 0; break; }
+                if (len != 11) { ok = 0; break; }
                 id<MTLTexture> src_tex = OBJ(o[0]);
                 id<MTLTexture> dst_tex = OBJ(o[1]);
                 if (!src_tex || !dst_tex) { ok = 0; break; }
@@ -9295,6 +9186,7 @@ __attribute__((visibility("default"))) const void *__wine_unix_call_funcs[] = {
     bridge_vm_remap,
     vm_detach,
     host_memory,
+    hdr_display,
 };
 OBJC
 /usr/bin/clang -include "$out/winmac-family.h" -arch "$clang_arch" "$@" -O2 -g -fobjc-arc -fvisibility=hidden \
