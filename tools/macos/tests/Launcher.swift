@@ -1,6 +1,7 @@
 // swiftc tools/macos/{launcher/Launch,tests/Launcher}.swift -o target/test-launcher && target/test-launcher
 import Foundation
 
+<<<<<<< HEAD
 #if !BENCH
 @main
 struct LauncherTests {
@@ -360,6 +361,10 @@ struct LauncherTests {
         return bytes
     }
 
+=======
+@main
+struct LauncherTests {
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     static func main() throws {
         precondition(Settings.validCustomKey("WINMAC_OVERRIDE_2"))
         precondition(!Settings.validCustomKey("WINMAC_BAD; echo"))
@@ -380,6 +385,7 @@ struct LauncherTests {
         """.write(to: stub, atomically: true, encoding: .utf8)
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
         let exe = temp.appendingPathComponent("Player's Game.exe")
+<<<<<<< HEAD
         try peHeader().write(to: exe)
         var settings = Settings(exe: exe.path, folder: temp.path)
         precondition(settings.environment["WINMAC_PREWARM"] == nil)
@@ -453,6 +459,11 @@ struct LauncherTests {
                           userInfo: [NSLocalizedDescriptionKey: failures.joined(separator: "; ")])
         }
         print("Launcher executable preflight passed (2 valid and \(invalidCases.count + 1) rejected)")
+=======
+        try Data().write(to: exe)
+        var settings = Settings(exe: exe.path, folder: temp.path)
+        precondition(settings.problem(root: repo) == nil)
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         settings.folder = repo.path
         precondition(settings.problem(root: repo) != nil)
         settings.folder = temp.path
@@ -470,6 +481,7 @@ struct LauncherTests {
             precondition(p.terminationStatus == 0)
             return String(decoding: output, as: UTF8.self)
         }
+<<<<<<< HEAD
         var controls = settings
         controls.values["WINMAC_PROMPTS"] = "playstation"
         controls.values["WINMAC_ONE_PAD"] = "1"
@@ -480,6 +492,8 @@ struct LauncherTests {
         controls.values["WINMAC_KEYMAP"] = "pc"
         precondition(controls.environment["WINMAC_PROMPTS"] == "playstation")
         precondition(controls.environment["WINMAC_ONE_PAD"] == "1")
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         let setup = repo.appendingPathComponent("setup.sh")
         try """
         [[ -f ./tools/macos/winmac.sh ]] || exit 1
@@ -497,6 +511,7 @@ struct LauncherTests {
         copy.arguments = ["-c", settings.command]
         let pasted = try run(copy)
         precondition(actual == pasted)
+<<<<<<< HEAD
         try controller(settings, repo, temp, stub, run)
         // Old preferences may still select the retired launcher backend.
         var legacy = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as! [String: Any]
@@ -516,10 +531,22 @@ struct LauncherTests {
             try "0 1 8".write(to: pack.appendingPathComponent("rt/\(hash).compute.views"), atomically: false, encoding: .utf8)
         }
         try "void main() {}".write(to: pack.appendingPathComponent("\(given[2]).compute.hlsl"), atomically: false, encoding: .utf8)
+=======
+        settings.metal = false
+        precondition(settings.environment["RAYS"] == nil)
+        precondition(settings.environment["WINMAC_BVH_BRANCH"] == nil)
+        let other = try run(settings.process(root: repo))
+        precondition(other.contains("--console\nseries-x") && !other.contains("\n4\n"))
+        // Exercise real shader discovery with the project sources and a stub game.
+        let pack = URL(fileURLWithPath: "shaders/replace", isDirectory: true)
+        try fm.createDirectory(at: repo.appendingPathComponent("shaders"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: repo.appendingPathComponent("shaders/replace"), withDestinationURL: pack)
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         try """
         #!/bin/bash
         printf '%s\\n' "$RAYS" "$RAYS_PLUS" "$WINMAC_METAL_RT" "$WINMAC_RAY_SKIP" "$WINMAC_SHADER_REPLACE"
         """.write(to: stub, atomically: false, encoding: .utf8)
+<<<<<<< HEAD
         settings.values["RAYS"] = "1"
         settings.values["RAYS_PLUS"] = "0"
         settings.extra = ["WINMAC_SHADER_REPLACE": "off", "WINMAC_SHADER_REPLACE_DIR": "/missing",
@@ -533,6 +560,23 @@ struct LauncherTests {
         bare.extra["WINMAC_SHADERS_DIR"] = nil
         let alone = try run(bare.process(root: repo)).components(separatedBy: "\n")
         precondition(Array(alone.prefix(5)) == ["1", "1", "only", "0", ""])
+=======
+        settings.metal = true
+        settings.values["RAYS"] = "1"
+        settings.values["RAYS_PLUS"] = "0"
+        settings.extra = ["WINMAC_SHADER_REPLACE": "off", "WINMAC_SHADER_REPLACE_DIR": "/missing",
+                          "WINMAC_METAL_RT": "0", "WINMAC_RAY_SKIP": "shadow"]
+        let hardware = try run(settings.process(root: repo))
+        let lines = hardware.components(separatedBy: "\n")
+        precondition(Array(lines.prefix(4)) == ["1", "1", "only", "0"])
+        let hashes = Set(lines[4].components(separatedBy: ","))
+        for dir in [pack, pack.appendingPathComponent("rt")] {
+            for name in try fm.contentsOfDirectory(atPath: dir.path) where name.hasSuffix(".compute.hlsl") {
+                precondition(hashes.contains(String(name.prefix(16))))
+            }
+        }
+        precondition(hashes.count >= 72)
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         let hardwareCopy = Process()
         hardwareCopy.currentDirectoryURL = repo
         hardwareCopy.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -548,6 +592,7 @@ struct LauncherTests {
         precondition(fill == "0\n\n\nactivate,shadow\n\n")
         settings.values["RAYS"] = "compute"
         let compute = try run(settings.process(root: repo))
+<<<<<<< HEAD
         precondition(compute == "compute\n\n\n0\n\n")
         settings = Settings(exe: exe.path, folder: temp.path)
         try """
@@ -850,3 +895,9 @@ struct LauncherBench {
     }
 }
 #endif
+=======
+        precondition(compute.hasPrefix("compute\n\n\n0\n") && compute.split(separator: ",").count == 8)
+        print("Launcher tests passed with \(hashes.count) hardware replacements")
+    }
+}
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)

@@ -190,6 +190,16 @@ if [[ ${WINMAC_SKIP_LAUNCHER_BUILD:-0} != 1 ]]; then
   fi
 fi
 
+# Leave the running app intact when the player starts setup from its System page.
+if [[ ${WINMAC_SKIP_LAUNCHER_BUILD:-0} != 1 ]]; then
+  say "building the macOS launcher"
+  if bash "./Build Launcher.command"; then
+    print "Open WinMac.app in this folder and choose your own game executable."
+  else
+    print -u2 "The launcher build failed. Retry with Build Launcher.command or use the command line below."
+  fi
+fi
+
 print
 print -P "%F{green}Setup finished.%f"
 print "For command-line play:"

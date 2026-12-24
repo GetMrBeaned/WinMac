@@ -35,6 +35,7 @@
 
 ## Start with the macOS launcher
 
+<<<<<<< HEAD
 [Download WinMac for Apple Silicon](https://github.com/sahib453/WinMac/releases/latest). Choose the **WinMac-v…-macOS-arm64.zip** asset for the prebuilt launcher. GitHub’s automatic source archives only include the source files. Read **START HERE.txt** after extracting the ZIP.
 
 If your download includes **WinMac.app**, extract the whole folder to a writable location and keep the app beside `setup.sh`. A source checkout can build the app first with **Build Launcher.command** once the Xcode Command Line Tools are installed.
@@ -46,6 +47,13 @@ Updates keep your settings, Wine prefix, saves and logs. Saves, F10 settings and
 **If macOS cannot verify the developer**, open WinMac.app once and dismiss the warning. This preview is not notarized. Only proceed if you trust the source and are confident the files are intact. Go to **Apple menu → System Settings → Privacy & Security → Security**, find WinMac and click **Open Anyway**. Authenticate if asked and confirm **Open**. This creates an exception for WinMac. If macOS reports malware or damage, stop. See [Apple’s guidance](https://support.apple.com/en-us/102445) and [START HERE.txt](START%20HERE.txt).
 
 WinMac.app always uses native Metal. Apple’s Game Porting Toolkit supplies required shader tools. On a fresh installation the **System** page guides you through Rosetta, Xcode Command Line Tools and Homebrew. Download the **Game Porting Toolkit** disk image yourself from Apple and select it with **Choose .dmg**. Click **Run setup** to review the installation before approving it. Keep the launcher open and follow progress under **Session**. Setup saves a log in `bench-logs/`. If a step fails, fix the problem and run setup again from **System**.
+=======
+If your download includes **WinMac.app**, extract the whole folder to a writable location and keep the app beside `setup.sh`. A source checkout can build the app first with **Build Launcher.command** once the Xcode Command Line Tools are installed.
+
+**If macOS cannot verify the developer**, open WinMac.app once and dismiss the warning. This preview is not notarized. Only proceed if you trust the source and are confident the files are intact. Go to **Apple menu → System Settings → Privacy & Security → Security**, find WinMac and click **Open Anyway**. Authenticate if asked and confirm **Open**. This creates an exception for WinMac. If macOS reports malware or damage, stop. See [Apple’s guidance](https://support.apple.com/en-us/102445) and [START HERE.txt](START%20HERE.txt).
+
+Open **WinMac.app**. On a fresh installation the **System** page guides you through Rosetta, Xcode Command Line Tools and Homebrew. Download the **Game Porting Toolkit** disk image yourself from Apple and select it with **Choose .dmg**. Click **Run setup** to review the installation before approving it. Keep the launcher open and follow progress under **Session**. Setup saves a log in `bench-logs/`. If a step fails, fix the problem and run setup again from **System**.
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
 
 Once setup finishes, choose your own game’s `.exe` under **Play**. Start with Series S. Series X is untested. On native Metal, press **F10** or **fn + F10** in game for quick settings. Read step 5 below before the first launch.
 

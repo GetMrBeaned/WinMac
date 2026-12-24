@@ -1,5 +1,8 @@
 import Foundation
+<<<<<<< HEAD
 import Metal
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
 
 struct Option: Identifiable {
     let id: String
@@ -9,6 +12,7 @@ struct Option: Identifiable {
     var defaultLabel: String {
         switch id {
         case "WINMAC_CONSOLE": "Series S (default)"
+<<<<<<< HEAD
         case "WINMAC_METAL_ASPECT_16_9": "Fit 16:9 (default)"
         case "WINMAC_UPSCALER_MODE": "Balanced (58%)"
         case "WINMAC_FIDELITYFX_METALFX": "FSR 4 Lite (default)"
@@ -18,6 +22,11 @@ struct Option: Identifiable {
         case "WINMAC_KEYMAP": "PC (default)"
         case "WINMAC_KEYS": "On (default)"
         case "WINMAC_WINE_RUNTIME": "Rosetta 2 (default)"
+=======
+        case "WINMAC_OUTPUT": "Game default"
+        case "RAYS": "Automatic"
+        case "WINMAC_KEYS": "On (default)"
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         default: "Default"
         }
     }
@@ -26,8 +35,12 @@ struct Option: Identifiable {
         self.name = name
         self.hint = hint
         choices = values.components(separatedBy: "|").map {
+<<<<<<< HEAD
             // The value ends at the first colon; a label may hold colons of its own ("16:10").
             let parts = $0.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+=======
+            let parts = $0.components(separatedBy: ":")
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
             return (parts[0], parts.last!)
         }
     }
@@ -35,6 +48,7 @@ struct Option: Identifiable {
 
 let quick = [
     Option("CONSOLE", "Console profile", "series-x:Series X (not tested)", "Series X needs more memory and GPU power."),
+<<<<<<< HEAD
     Option("OUTPUT", "Output size", "1280x720:1280 × 720|1664x936:1664 × 936|1728x1080:1728 × 1080 (16:10, fills a MacBook screen)|1920x1080:1920 × 1080|2304x1440:2304 × 1440 (16:10, fills a MacBook screen)|2560x1440:2560 × 1440|3840x2160:3840 × 2160", "Series S normally outputs 1920 × 1080. The 16:10 sizes fill a MacBook screen with no black bars; At 2304 × 1440 on Series S, set Render quality to 44% to keep most of the frame rate. 2560 × 1440 and 3840 × 2160 need the Series X profile."),
     Option("RAYS", "Lighting", "0:No rays (fill)|1:Hardware rays|compute:Compute rays|hybrid:Hybrid (experimental)")
 ]
@@ -60,6 +74,19 @@ let display = [
     Option("PREWARM", "Shader cache", "1:Rescan before launch|full:All pipelines before launch|only:Prepare only|0:Off",
            "Prepare shaders, Metal IR, and standalone compute pipelines before play. All pipelines before launch prebuilds every graphics and compute pipeline from the shader pack before starting the game."),
     Option("METAL_FPS_OVERLAY", "Frame rate and pipeline progress"),
+=======
+    Option("OUTPUT", "Output size", "1280x720:1280 × 720|1664x936:1664 × 936|1920x1080:1920 × 1080|2560x1440:2560 × 1440|3840x2160:3840 × 2160", "Series S normally outputs 1920 × 1080."),
+    Option("RAYS", "Lighting", "0:No rays (fill)|1:Hardware rays|compute:Compute rays|hybrid:Hybrid (experimental)")
+]
+let display = [
+    Option("UPSCALER_MODE", "Render quality", "quality:Quality|balanced:Balanced (58%)|" + (59...66).map { "\($0)%" }.joined(separator: "|")),
+    Option("FIDELITYFX_METALFX", "Upscaler", "temporal:MetalFX temporal|spatial:MetalFX spatial|bilinear:Bilinear|0:Game"),
+    Option("METALFX_FG", "Frame generation", "1:On|0:Off", "Requires macOS 26 and MetalFX temporal."),
+    Option("METALFX_FG_CLEAN", "Motion clean-up"),
+    Option("METAL_PRESENT_FILTER", "Window scaling", "nearest:Nearest|linear:Linear|metalfx:MetalFX"),
+    Option("METAL_RETINA", "Retina resolution", "1:On|0:Off", "Try Off if the window stays black."),
+    Option("METAL_FPS_OVERLAY", "Frame rate and shader progress"),
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     Option("METAL_HUD_SCALE", "Counter size", "1|2|3|4|5|6"),
     Option("SETTINGS_MENU", "In-game settings (F10)")
 ]
@@ -67,14 +94,18 @@ func percentages(_ low: Int) -> String {
     stride(from: low, through: 150, by: 10).map { "\(Double($0)/100):\($0)%" }.joined(separator: "|")
 }
 let world = [
+<<<<<<< HEAD
     Option("METAL_INIT_PROBE_RAYS", "Reflection speckle fix", "1:On|0:Off",
            "Clear stale ray directions to prevent colored flashes in reflections with stand-in lighting."),
     Option("WAIT_FOR_CULL", "Scenery flicker fix", "1:On|0:Off",
            "Wait for the GPU before culling distant scenery. Can stop trees and buildings blinking, but may lower frame rate."),
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     Option("CROWD_DENSITY", "Crowds", percentages(0)),
     Option("TRAFFIC_DENSITY", "Traffic", percentages(0)),
     Option("DRAW_SCALE", "Draw distance", percentages(20))
 ]
+<<<<<<< HEAD
 // The screen-effect rows (crates/winmac-shader/src/emit/postfx.rs): each effect stays unless set to Off.
 // Only the programs that make an effect are translated again, on the next start after a change.
 let screenEffects = [
@@ -93,11 +124,17 @@ let inputOptions = [
            "Native DualSense input follows the last device used by default. Xbox layout keeps Xbox icons. Custom icons require a supported game build."),
     Option("HOST_PADS", "Game controllers", "1:On|0:Off", "Pair a DualSense, Xbox or other SDL-compatible controller with macOS before play."),
     Option("ONE_PAD", "Combine keyboard and controllers", "1:On|0:Off", "On by default. Turn off to expose separate controllers."),
+=======
+let inputOptions = [
+    Option("KEYS", "Press Enter on startup", ":Off", "By default, presses Enter after 20, 30 and 40 seconds."),
+    Option("KEYMAP", "Keyboard layout", "pc:PC|legacy:Legacy"),
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     Option("MOUSE_PAD", "Mouse look"),
     Option("MOUSE_SENS", "Mouse speed", "0.5|0.75|1|1.25|1.5|1.75|2|2.5|3"),
     Option("MOUSE_DEADZONE", "Mouse dead zone", "0|0.05|0.1|0.15|0.2|0.25|0.3"),
     Option("STEER_RAMP", "Gradual steering"),
     Option("STICK_DEADZONE", "Stick dead zone", "0|0.05|0.1|0.15|0.2|0.25|0.3"),
+<<<<<<< HEAD
     Option("PAD_RUMBLE", "Wine controller vibration", "1:On|0:Off", "Xbox and other Wine controllers. For native feedback, choose Configure next to DualSense.")
 ]
 let wineRuntime = Option("WINE_RUNTIME", "Wine runtime",
@@ -106,6 +143,12 @@ let wineRuntime = Option("WINE_RUNTIME", "Wine runtime",
 let memoryOptions = [
     wineRuntime,
     Option("SET", "Performance & memory preset", "16gb:16 GB Mac|m4max-seriesx:M4 Max Series X RT", "Use 16 GB Mac on 16 GB Macs, or M4 Max Series X RT for Series X hardware ray tracing on Apple family 9 (measured on M4 Max 36 GB)."),
+=======
+    Option("PAD_RUMBLE", "Controller vibration")
+]
+let memoryOptions = [
+    Option("SET", "Memory preset", "16gb:16 GB Mac", "Use the 16 GB preset on Macs with 16 GB of memory."),
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     Option("METAL_TEX_MIP_DROP", "Texture levels to skip", "0|1|2|3", "Higher values save memory and soften textures."),
     Option("METAL_BUDGET_GB", "Metal budget (GB)", (4...48).map(String.init).joined(separator: "|")),
     Option("METAL_GOVERNOR", "Release unused textures"),
@@ -113,6 +156,7 @@ let memoryOptions = [
     Option("METAL_NO_CACHE", "Bypass shader cache"),
     Option("DIAGNOSTICS", "Build with diagnostics")
 ]
+<<<<<<< HEAD
 let compute = [Option("COMPUTE_PACK", "Compute helpers of your shader folder"), Option("BVH_BRANCH", "Traversal mode", "2:Previous|3:Standard|4:Experimental")]
 let hybrid = [Option("RAYS_PLUS", "Load all replacements")]
 private let commonOptions = quick + display + world + screenEffects + inputOptions + memoryOptions
@@ -364,15 +408,25 @@ extension Settings {
         return nil
     }
 }
+=======
+let compute = [Option("COMPUTE_PACK", "Bundled compute helpers"), Option("BVH_BRANCH", "Traversal mode", "2:Previous|3:Standard|4:Experimental")]
+let hybrid = [Option("RAYS_PLUS", "Load all replacements")]
+let allOptions = quick + display + world + inputOptions + memoryOptions + compute + hybrid
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
 
 struct Settings: Codable {
     var exe = ""
     var folder = ""
     var profile = ""
+<<<<<<< HEAD
+=======
+    var metal = true
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     var keepLog = false
     var values: [String: String] = [:]
     var extra: [String: String] = [:]
 
+<<<<<<< HEAD
     // The switch could previously be saved as a custom Advanced override.
     mutating func migrateAspectRatio() {
         let key = "WINMAC_METAL_ASPECT_16_9"
@@ -385,12 +439,17 @@ struct Settings: Codable {
         name.hasPrefix("WINMAC_") && name.utf8.count > 7 && name.utf8.dropFirst(7).allSatisfy {
             (65...90).contains($0) || (48...57).contains($0) || $0 == 95
         }
+=======
+    static func validCustomKey(_ name: String) -> Bool {
+        name.range(of: #"^WINMAC_[A-Z0-9_]+$"#, options: .regularExpression) != nil && !name.contains("\n")
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     }
 
     func supportsOutput(_ size: String) -> Bool {
         values["WINMAC_CONSOLE"] == "series-x" || !["2560x1440", "3840x2160"].contains(size)
     }
 
+<<<<<<< HEAD
     var hardwareRays: Bool { values["RAYS"] == "1" }
 
     /// The Upscaler menu says what will run: without the optional FSR 4 component, MetalFX temporal upscales
@@ -477,13 +536,20 @@ struct Settings: Codable {
         let choice = values[upscaler.id] ?? "fsr4-lite"
         return choice.hasPrefix("fsr4-") ? String(choice.dropFirst(5)) : nil
     }
+=======
+    var hardwareRays: Bool { metal && values["RAYS"] == "1" }
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
 
     var lightingHint: String {
         switch values["RAYS"] {
         case "0": "Usually fastest overall. Even fill lighting without ray tracing."
         case "1": "Usually the fastest ray tracing on supported Macs. Uses Metal ray queries."
         case "compute": "Slower ray tracing without hardware ray queries. Try 1280 × 720 for better performance."
+<<<<<<< HEAD
         case "hybrid": "Experimental. Needs your own shader folder (custom variable WINMAC_SHADERS_DIR); without one it runs as Hardware rays."
+=======
+        case "hybrid": "Experimental. Combines hardware and compute rays and runs both builders."
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         default: "Normally uses fill lighting. Choose No rays for speed or Hardware rays for fast ray tracing."
         }
     }
@@ -495,6 +561,7 @@ struct Settings: Codable {
                         "WINMAC_RAY_SKIP", "WINMAC_AMBIENT", "WINMAC_ALPHA_LIGHT"] : []
     }
 
+<<<<<<< HEAD
     /// MetalFX frame generation needs macOS 26. A variable so that the launcher test covers both cases on any Mac.
     static var frameGeneration = ProcessInfo.processInfo.isOperatingSystemAtLeast(
         .init(majorVersion: 26, minorVersion: 0, patchVersion: 0))
@@ -506,14 +573,27 @@ struct Settings: Codable {
         if xboxLayout {
             options.removeAll { ["WINMAC_PROMPTS", "WINMAC_ONE_PAD"].contains($0.id) }
         }
+=======
+    var active: [Option] {
+        var options = quick + world + inputOptions + memoryOptions
+        if !metal {
+            return options.filter { !$0.id.hasPrefix("WINMAC_METAL_") && $0.id != "RAYS" }
+        }
+        options += display
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         switch values["RAYS"] {
         case "compute": options += compute
         case "hybrid": options += hybrid
         default: break
         }
+<<<<<<< HEAD
         if !Self.arm64Supported { options.removeAll { $0.id == wineRuntime.id } }
         if !Self.frameGeneration
             || (fsrMode == nil && values[upscaler.id] ?? "temporal" != "temporal") {
+=======
+        if !ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 26, minorVersion: 0, patchVersion: 0))
+            || (values["WINMAC_FIDELITYFX_METALFX"] ?? "temporal") != "temporal" {
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
             options.removeAll { $0.id.hasPrefix("WINMAC_METALFX_FG") }
         }
         if values["WINMAC_METALFX_FG"] == "0" { options.removeAll { $0.id == "WINMAC_METALFX_FG_CLEAN" } }
@@ -522,6 +602,7 @@ struct Settings: Codable {
 
     var environment: [String: String] {
         let keys = Set(active.map(\.id))
+<<<<<<< HEAD
         var result = values.filter { key, value in
             keys.contains(key) || (PadOptions.keys.contains(key) && PadOptions.valid(key, value) && padActive(key))
         }
@@ -549,10 +630,18 @@ struct Settings: Codable {
             result["WINMAC_ONE_PAD"] = "0"
         }
         result["WINMAC_GPU"] = "metal"
+=======
+        var result = values.filter { keys.contains($0.key) }
+        if !profile.isEmpty { result["WINMAC_TITLE_PROFILE"] = profile }
+        if !folder.isEmpty { result["WINMAC_GAME_DIR"] = "Z:" + folder.replacingOccurrences(of: "/", with: "\\") }
+        if keepLog { result["WINMAC_METAL_HITCH_MS"] = "100" }
+        result.merge(extra.filter { $0.key == "WINEMSYNC" || Self.validCustomKey($0.key) }) { _, new in new }
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         if hardwareRays {
             result["RAYS_PLUS"] = "1"
             for key in ignoredOverrides { result.removeValue(forKey: key) }
         }
+<<<<<<< HEAD
         // Hybrid needs a shader folder of the player's own. Without one the game would not start, so a saved
         // Hybrid choice runs as hardware rays.
         if values["RAYS"] == "hybrid", (result["WINMAC_SHADERS_DIR"] ?? "").isEmpty,
@@ -564,6 +653,15 @@ struct Settings: Codable {
     }
 
     var arguments: [String] { ["tools/macos/repro-native.sh", exe] }
+=======
+        return result
+    }
+
+    var arguments: [String] {
+        if metal { return ["tools/macos/repro-native.sh", exe] }
+        return ["tools/macos/play-main-mac.sh", exe, "--console", values["WINMAC_CONSOLE"] ?? "series-s"]
+    }
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
 
     var command: String {
         func quote(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
@@ -573,7 +671,10 @@ struct Settings: Codable {
     }
 
     func problem(root: URL) -> String? {
+<<<<<<< HEAD
         if let padProblem { return padProblem }
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         let fm = FileManager.default
         let base = root.resolvingSymlinksInPath().path.lowercased()
         for file in [exe, folder, profile] where !file.isEmpty {
@@ -584,6 +685,7 @@ struct Settings: Codable {
                 return "Choose a readable path for \(file)."
             }
         }
+<<<<<<< HEAD
         if environment["BRIDGE_DIR"] == "metal-speaker-trial" {
             for file in ["x86_64-unix/winmac_metal.so", "x86_64-windows/winmac_metal.dll"] {
                 if !fm.isReadableFile(atPath: root.appendingPathComponent("target/metal-speaker-trial/" + file).path) {
@@ -591,11 +693,14 @@ struct Settings: Codable {
                 }
             }
         }
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         if !fm.isExecutableFile(atPath: root.appendingPathComponent(arguments[0]).path) {
             return "Keep WinMac.app in the main WinMac folder next to setup.sh."
         }
         if exe.isEmpty || !exe.lowercased().hasSuffix(".exe") { return "Choose your game’s .exe file." }
         if folder.isEmpty { return "Choose your game folder." }
+<<<<<<< HEAD
         return executableProblem()
     }
 
@@ -655,12 +760,19 @@ struct Settings: Codable {
     }
 
     func process(root: URL, prepareRecent: Bool = false, prewarmMode: String? = nil) -> Process {
+=======
+        return nil
+    }
+
+    func process(root: URL) -> Process {
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         let p = Process()
         p.currentDirectoryURL = root
         p.executableURL = root.appendingPathComponent(arguments[0])
         p.arguments = Array(arguments.dropFirst())
         var base = Self.baseEnvironment
         for key in ignoredOverrides { base.removeValue(forKey: key) }
+<<<<<<< HEAD
         var launch = base.merging(environment) { _, new in new }
         if let mode = prewarmMode {
             launch["WINMAC_PREWARM"] = mode
@@ -668,16 +780,23 @@ struct Settings: Codable {
             launch["WINMAC_PREWARM"] = "recent"
         }
         p.environment = launch
+=======
+        p.environment = base.merging(environment) { _, new in new }
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         return p
     }
 
     static var baseEnvironment: [String: String] {
         var env = ProcessInfo.processInfo.environment
+<<<<<<< HEAD
         env.removeValue(forKey: "WM_LAUNCHER_PRESET")
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:\(NSHomeDirectory())/.cargo/bin:" + (env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
         return env
     }
 
+<<<<<<< HEAD
     /// Where tools/macos/fsr4/install.sh downloads the FSR 4 runtime: WinMac's own folder, since the port's own
     /// app keeps another version in `fsr4-native-macos` beside it.
     static let fsrDownload = URL(fileURLWithPath: NSHomeDirectory())
@@ -733,6 +852,8 @@ struct Settings: Codable {
         return p
     }
 
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     static func setupProcess(root: URL, dmg: URL?) -> Process {
         let p = Process()
         p.currentDirectoryURL = root
@@ -744,6 +865,7 @@ struct Settings: Codable {
         p.environment = env
         return p
     }
+<<<<<<< HEAD
 
     /// Shared space-free alias used by tools/macos/setup-arm64.sh and winmac.sh.
     static let arm64Cache = URL(fileURLWithPath: NSHomeDirectory())
@@ -884,4 +1006,6 @@ struct LaunchProfile {
         settings.profile = current.profile
         return settings
     }
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
 }

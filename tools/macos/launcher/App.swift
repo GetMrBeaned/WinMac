@@ -3,11 +3,17 @@ import SwiftUI
 @main
 struct WinMacApp: App {
     @StateObject private var session = Session()
+<<<<<<< HEAD
     @StateObject private var updater = Updater()
     var body: some Scene {
         Window("WinMac", id: "main") {
             Launcher(s: session, updater: updater)
                 .onAppear { if !session.profile.isolated { updater.check() } }
+=======
+    var body: some Scene {
+        Window("WinMac", id: "main") {
+            Launcher(s: session)
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
                 .frame(minWidth: 870, minHeight: 640)
                 .preferredColorScheme(.dark).tint(mint)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in session.cleanUp() }
@@ -15,6 +21,7 @@ struct WinMacApp: App {
         .defaultSize(width: 980, height: 750)
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
+<<<<<<< HEAD
         .commands {
             CommandGroup(after: .appInfo) {
                 Button(updater.checking ? "Checking for Updates…" : "Check for Updates…") {
@@ -23,31 +30,47 @@ struct WinMacApp: App {
                 }.disabled(updater.checking || updater.installing)
             }
         }
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     }
 }
 
 enum Page: String, CaseIterable {
     case play = "Play", graphics = "Graphics", controls = "Controls", performance = "Performance"
+<<<<<<< HEAD
     case presets = "Configs"
     case system = "System", session = "Session", advanced = "Advanced", support = "Help"
+=======
+    case system = "System", session = "Session", advanced = "Advanced", support = "Support"
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     var icon: String {
         switch self {
         case .play: "play.fill"
         case .graphics: "display"
         case .controls: "gamecontroller"
         case .performance: "gauge.with.dots.needle.50percent"
+<<<<<<< HEAD
         case .presets: "square.grid.2x2"
         case .system: "macwindow"
         case .session: "text.alignleft"
         case .advanced: "slider.horizontal.3"
         case .support: "questionmark.circle"
+=======
+        case .system: "macwindow"
+        case .session: "text.alignleft"
+        case .advanced: "slider.horizontal.3"
+        case .support: "heart"
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         }
     }
 }
 
 struct Launcher: View {
     @ObservedObject var s: Session
+<<<<<<< HEAD
     @ObservedObject var updater: Updater
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     @State private var page = Page.play
     @State private var warn = false
     @State private var reset = false
@@ -73,6 +96,7 @@ struct Launcher: View {
                             Image(systemName: item.icon).frame(width: 22)
                             Text(item.rawValue)
                             Spacer()
+<<<<<<< HEAD
                         }.padding(.horizontal, 12).padding(.vertical, 9).contentShape(Rectangle())
                             .background(item == page ? mint.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 10))
                     }.buttonStyle(.plain).foregroundStyle(item == page ? mint : .white.opacity(0.78))
@@ -112,15 +136,28 @@ struct Launcher: View {
                         Text("v" + version).foregroundStyle(.secondary)
                     }
                 }.font(.caption).padding(.horizontal, 12)
+=======
+                        }.padding(12).contentShape(Rectangle())
+                            .background(item == page ? mint.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 10))
+                    }.buttonStyle(.plain).foregroundStyle(item == page ? mint : .white.opacity(0.78))
+                }
+                Divider().padding(.vertical, 12)
+                Label(s.status, systemImage: "circle.fill").font(.caption).foregroundStyle(s.running ? mint : .secondary)
+                    .padding(.leading, 12)
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
             }.padding(.horizontal, 14).padding(.top, 42).padding(.bottom, 24).frame(width: 195).background(slate.opacity(0.6))
             VStack(spacing: 0) {
                 HStack {
                     Text(page.rawValue).font(.system(size: 28, weight: .bold))
+<<<<<<< HEAD
                     if s.profile.isolated { Label("Separate profile", systemImage: "person.crop.circle").foregroundStyle(mint) }
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
                     Spacer()
                     if page == .play {
                         Text("\(ProcessInfo.processInfo.physicalMemory >> 30) GB   /   macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)")
                             .foregroundStyle(.secondary)
+<<<<<<< HEAD
                     } else if page != .support && page != .session && page != .presets {
                         Button("Reset launch options") { reset = true }.buttonStyle(.link)
                     }
@@ -150,11 +187,18 @@ struct Launcher: View {
                     }.padding(12).background(mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
                         .padding(.horizontal, 32).padding(.bottom, 12)
                 }
+=======
+                    } else if page != .support && page != .session {
+                        Button("Reset launch options") { reset = true }.buttonStyle(.link)
+                    }
+                }.padding(.top, 36).padding(.horizontal, 32).padding(.bottom, 18)
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         switch page {
                         case .play: play
                         case .graphics:
+<<<<<<< HEAD
                             options(display)
                             HStack(spacing: 10) {
                                 Button("Prepare all pipelines") {
@@ -179,6 +223,16 @@ struct Launcher: View {
                             options(inputOptions.filter { opt in s.settings.active.contains { $0.id == opt.id } })
                         case .performance: options(memoryOptions)
                         case .presets: CommunityPresets(s: s)
+=======
+                            if s.settings.metal { options(display) }
+                            else { Text("Select Native Metal on Play for MetalFX and display controls.") }
+                            heading("World detail")
+                            options(world)
+                        case .controls:
+                            options(inputOptions)
+                            Panel { Text("Click the game window to capture the mouse. F8 or Option + Esc releases it. Left and right clicks act as triggers. Open settings with F10 or the controller’s View and Menu buttons together.") }
+                        case .performance: options(memoryOptions)
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
                         case .system: system
                         case .session: session
                         case .advanced: advanced
@@ -192,10 +246,13 @@ struct Launcher: View {
             if firstVisit && s.needsSetup { page = .system }
             firstVisit = false
         }
+<<<<<<< HEAD
         .disabled(updater.installing)
         .alert("WinMac Updates", isPresented: Binding(get: { updater.notice != nil }, set: { if !$0 { updater.notice = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(updater.notice ?? "") }
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         .alert("Shader warm-up", isPresented: $warn) {
             Button("Cancel", role: .cancel) {}
             Button("Start game") { s.start() }
@@ -206,8 +263,15 @@ struct Launcher: View {
         } message: { Text(s.error ?? "") }
         .alert("Reset all launch options?", isPresented: $reset) {
             Button("Cancel", role: .cancel) {}
+<<<<<<< HEAD
             Button("Reset", role: .destructive) { s.settings = s.profile.reset(s.settings) }
         } message: { Text("Restore launch defaults on the next start. Paths and saved F10 choices stay unchanged.") }
+=======
+            Button("Reset", role: .destructive) {
+                s.settings = Settings(exe: s.settings.exe, folder: s.settings.folder, profile: s.settings.profile)
+            }
+        } message: { Text("Your game and profile paths will stay saved. Changes apply on the next start.") }
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     }
 
     func heading(_ text: String) -> some View {
@@ -222,10 +286,14 @@ struct Launcher: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(opt.name).fontWeight(.medium)
+<<<<<<< HEAD
                         let hint = opt.id == "RAYS" ? s.settings.lightingHint
                             : opt.id == upscaler.id ? s.settings.upscalerHint(fsrInstalled: s.fsrInstalled)
                             : opt.id == wineRuntime.id ? s.settings.runtimeHint(arm64Installed: s.arm64Installed, crossArch: s.arm64CrossArch)
                             : opt.hint
+=======
+                        let hint = opt.id == "RAYS" ? s.settings.lightingHint : opt.hint
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
                         if !hint.isEmpty { Text(hint).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                     }
                     Spacer()
@@ -237,6 +305,7 @@ struct Launcher: View {
                             }
                         }
                     )) {
+<<<<<<< HEAD
                         let fsr = opt.id != upscaler.id || s.fsrInstalled
                         let grid = opt.id != upscaler.id || s.fsrReducedGrid
                         let label = opt.id == "WINMAC_PROMPTS" ? s.settings.padDefault(opt) : opt.defaultLabel
@@ -260,6 +329,14 @@ struct Launcher: View {
                     Divider()
                     DualSenseControls(settings: $s.settings, seed: s.profile.seed)
                 }
+=======
+                        Text(opt.defaultLabel).tag(nil as String?)
+                        ForEach(opt.choices, id: \.0) { value, label in
+                            Text(label).tag(Optional(value)).disabled(opt.id == "WINMAC_OUTPUT" && !s.settings.supportsOutput(value))
+                        }
+                    }.labelsHidden().frame(width: 175).disabled(!active.contains(opt.id))
+                }.help(opt.id)
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
             }
         }
     }
@@ -284,11 +361,16 @@ struct Launcher: View {
                     if !s.settings.exe.isEmpty { Button("Change game") { s.choose("exe") }.buttonStyle(.plain) }
                 }.padding(.top, 6)
             }.padding(26).frame(maxWidth: .infinity, alignment: .leading).background(Skyline()).clipShape(RoundedRectangle(cornerRadius: 18))
+<<<<<<< HEAD
             if s.settings.values["WINMAC_SETTINGS_MENU"] != "0" {
+=======
+            if s.settings.metal && s.settings.values["WINMAC_SETTINGS_MENU"] != "0" {
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
                 Label("Press F10 (or fn + F10) in game to change quick settings.", systemImage: "keyboard")
                     .foregroundStyle(mint)
             }
             heading("Launch options")
+<<<<<<< HEAD
             options(quick)
             switch s.settings.values["RAYS"] {
             case "compute": options(compute)
@@ -300,6 +382,25 @@ struct Launcher: View {
                 }
             case "hybrid": options(hybrid)
             default: EmptyView()
+=======
+            Picker("Graphics backend", selection: $s.settings.metal) {
+                Text("Native Metal").tag(true)
+                Text("D3DMetal").tag(false)
+            }.pickerStyle(.segmented).labelsHidden()
+            options(s.settings.metal ? quick : Array(quick.prefix(2)))
+            if s.settings.metal {
+                switch s.settings.values["RAYS"] {
+                case "compute": options(compute)
+                case "1":
+                    Label("Replacement shaders on · 64 tracing shaders and 8 helpers", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(mint)
+                    if s.settings.ignoredOverrides.contains(where: { s.settings.extra[$0] != nil }) {
+                        Text("Hardware rays ignores conflicting Advanced overrides for tracing and replacement shaders.").foregroundStyle(.secondary)
+                    }
+                case "hybrid": options(hybrid)
+                default: EmptyView()
+                }
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
             }
             Toggle("Keep session log in bench-logs", isOn: $s.settings.keepLog).toggleStyle(.switch)
             Text("Changes save automatically for your next start. Default uses WinMac’s scripts and saved game settings.").foregroundStyle(.secondary)
@@ -328,6 +429,7 @@ struct Launcher: View {
                 path("Optional title profile", s.settings.profile, "toml")
                 Text("Choosing an executable sets the game folder to its parent. For nested executables, choose the game’s root folder separately.").foregroundStyle(.secondary)
             }
+<<<<<<< HEAD
             heading("Saves")
             Panel {
                 HStack {
@@ -348,6 +450,8 @@ struct Launcher: View {
                      : "WINMAC_DATA_DIR, WINMAC_SAVES_FOLDER=0 or data_dir in winmac.toml keeps saves elsewhere, so this folder is not used.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         }
     }
 
@@ -369,6 +473,7 @@ struct Launcher: View {
                 Text(s.output.isEmpty ? "Waiting for output…" : String(s.output.suffix(1600)))
                     .font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             }
+<<<<<<< HEAD
             if s.profile.isolated {
                 Panel { Text("Separate launch profile. Use Play here to keep the wrapper’s Wine environment and permissions.") }
             } else {
@@ -382,17 +487,36 @@ struct Launcher: View {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
                     }.disabled(s.settings.exe.isEmpty)
                 }
+=======
+            heading("Next launch from the WinMac folder")
+            Panel {
+                Text(s.settings.command).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                Button(copied ? "Copied" : "Copy command") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(s.settings.command, forType: .string)
+                    copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
+                }.disabled(s.settings.exe.isEmpty)
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
             }
         }
     }
 
     var advanced: some View {
+<<<<<<< HEAD
         let managed = PadOptions.keys.union(allOptions.map(\.id) + ["WINMAC_GAME_DIR", "WINMAC_TITLE_PROFILE", "WINMAC_GPU", "WINMAC_GAME_EXE"])
+=======
+        let managed = Set(allOptions.map(\.id) + ["WINMAC_GAME_DIR", "WINMAC_TITLE_PROFILE", "WINMAC_GPU", "WINMAC_GAME_EXE"])
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         let known = Set(Self.switches).union(s.settings.extra.keys).subtracting(managed)
         let filtered = known.filter { search.isEmpty || $0.localizedCaseInsensitiveContains(search) }.sorted()
         let custom = search.uppercased()
         return Group {
+<<<<<<< HEAD
             Text("Extra switches from the launch scripts and guides. Enable a switch to send its value, including an empty value.").foregroundStyle(.secondary)
+=======
+            Text("Extra switches from the launch scripts and guides. Enable a switch to send its value, including an empty value. These apply across backends.").foregroundStyle(.secondary)
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
             HStack {
                 TextField("Search switches", text: $search).textFieldStyle(.roundedBorder)
                 Button("Tuning guide") { openFile("docs/tuning.md") }
@@ -423,6 +547,23 @@ struct Launcher: View {
 
     var support: some View {
         Group {
+<<<<<<< HEAD
+=======
+            Panel {
+                Label("Support WinMac", systemImage: "heart.fill").font(.title2.bold()).foregroundStyle(mint)
+                Text("If WinMac helps you play on your Mac, you can support Sahib’s work on the launcher and compatibility layer.")
+                Link(destination: URL(string: "https://ko-fi.com/sahib453")!) {
+                    Label("Support on Ko-fi", systemImage: "cup.and.saucer.fill")
+                }.buttonStyle(Primary())
+                Divider()
+                Link(destination: URL(string: "https://github.com/sahib453/WinMac")!) {
+                    Label("WinMac on GitHub · Sponsor the project ↗", systemImage: "chevron.left.forwardslash.chevron.right")
+                }
+                Link(destination: URL(string: "https://www.youtube.com/@SahibNub")!) {
+                    Label("SahibNub on YouTube ↗", systemImage: "play.rectangle.fill")
+                }
+            }
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
             heading("First start")
             Panel { Text(shaderAdvice).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }
             heading("Troubleshooting")
@@ -434,12 +575,15 @@ struct Launcher: View {
                     Button("View session") { page = .session }
                 }
             }
+<<<<<<< HEAD
             heading("Community")
             Panel {
                 Text("Ask questions, share results and follow development with other players on the WinMac community server on Fluxer.")
                     .fixedSize(horizontal: false, vertical: true)
                 Link("Join the community on Fluxer ↗", destination: URL(string: "https://fluxer.gg/z1ZmC3sG")!)
             }
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         }
     }
 }

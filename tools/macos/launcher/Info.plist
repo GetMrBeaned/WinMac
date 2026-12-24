@@ -6,8 +6,13 @@
 <key>CFBundleName</key><string>WinMac</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>WinMac.icns</string>
+<<<<<<< HEAD
 <key>CFBundleShortVersionString</key><string>0.1.15</string>
 <key>CFBundleVersion</key><string>15</string>
+=======
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

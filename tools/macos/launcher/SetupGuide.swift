@@ -4,6 +4,7 @@ private struct Prerequisites: Sendable {
     let tools: Bool
     let rosetta: Bool
     let brew: Bool
+<<<<<<< HEAD
     let metal: Bool
     let freeGB: Int?
     let mscArm64: Bool
@@ -12,6 +13,9 @@ private struct Prerequisites: Sendable {
     let signingMatch: String?
     let udid: String?
     let autoGptk: URL?
+=======
+    let freeGB: Int?
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
 
     static func inspect() -> Self {
         func succeeds(_ command: String, _ arguments: [String]) -> Bool {
@@ -24,6 +28,7 @@ private struct Prerequisites: Sendable {
             process.waitUntilExit()
             return process.terminationStatus == 0
         }
+<<<<<<< HEAD
         func output(_ command: String, _ arguments: [String]) -> String? {
             let process = Process()
             let pipe = Pipe()
@@ -161,11 +166,14 @@ private struct Prerequisites: Sendable {
                 signingMatch = match
             }
         }
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         let bytes = try? root.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity
         return Self(tools: succeeds("/usr/bin/xcode-select", ["-p"]),
                     rosetta: succeeds("/usr/bin/arch", ["-x86_64", "/usr/bin/true"]),
                     brew: Settings.baseEnvironment["PATH"]!.split(separator: ":").contains {
                         fm.isExecutableFile(atPath: String($0) + "/brew")
+<<<<<<< HEAD
                     }, metal: succeeds("/usr/bin/xcrun", ["-f", "metal"]), freeGB: bytes.map { $0 >> 30 },
                     mscArm64: mscArm64, mscInstaller: mscInstaller, autoLoader: autoLoader,
                     signingMatch: signingMatch, udid: udid, autoGptk: autoGptk)
@@ -188,6 +196,12 @@ private struct LoaderCheck: Equatable, Sendable {
     let problem: String?
 }
 
+=======
+                    }, freeGB: bytes.map { $0 >> 30 })
+    }
+}
+
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
 struct SetupGuide: View {
     @ObservedObject var s: Session
     let showSession: () -> Void
@@ -195,6 +209,7 @@ struct SetupGuide: View {
     @State private var revision = 0
     @State private var confirm = false
     @State private var expand = false
+<<<<<<< HEAD
     @State private var confirmFSR = false
     @State private var confirmARM64 = false
     @State private var loaderCheck: LoaderCheck?
@@ -411,6 +426,10 @@ struct SetupGuide: View {
     }
 
     @ViewBuilder var setup: some View {
+=======
+
+    var body: some View {
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         let files = s.checks
         let missing = files.contains { !$0.1 }
         let source = fm.isReadableFile(atPath: root.appendingPathComponent("setup.sh").path)
@@ -422,10 +441,14 @@ struct SetupGuide: View {
                 Spacer()
                 Button("Check again") { revision += 1 }
             }
+<<<<<<< HEAD
             if root.path.contains("/AppTranslocation/") {
                 Text("macOS is running a temporary copy of WinMac because the downloaded folder is still quarantined, so WinMac can’t see setup.sh. Quit WinMac, run this in Terminal (adjust the path if you extracted the folder elsewhere), then open WinMac.app again:")
                 command("xattr -dr com.apple.quarantine \(originalFolder ?? "~/Downloads/WinMac")")
             } else if !source {
+=======
+            if !source {
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
                 Text("WinMac can’t find its source files. Extract the entire WinMac folder to a writable location. Keep WinMac.app beside setup.sh. If you only have the app, download the complete project.")
                 Link("Get WinMac on GitHub ↗", destination: URL(string: "https://github.com/sahib453/WinMac")!)
             } else {
@@ -454,7 +477,11 @@ struct SetupGuide: View {
                         if needsToolkit {
                             Divider()
                             Text("Apple Game Porting Toolkit").font(.headline)
+<<<<<<< HEAD
                             Text("Sign in on Apple’s website and download the latest Game Porting Toolkit .dmg. Leave it unopened and select it here. WinMac needs its shader tools for native Metal.")
+=======
+                            Text("Sign in on Apple’s website and download the latest Game Porting Toolkit .dmg. Leave it unopened and select it here. WinMac uses it to install D3DMetal.")
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
                             Link("Download from Apple ↗", destination: URL(string: "https://developer.apple.com/games/game-porting-toolkit/")!)
                             HStack {
                                 Button("Choose .dmg…") { s.choose("dmg") }
@@ -479,7 +506,11 @@ struct SetupGuide: View {
             Button("Cancel", role: .cancel) {}
             Button("Install and build") { s.setup(); showSession() }
         } message: {
+<<<<<<< HEAD
             Text("This runs setup.sh from \(root.path). Only continue if you trust this folder. Setup installs missing Homebrew packages and Rust tools, downloads and builds Wine, and installs the required toolkit components. Allow about an hour and 15 GB for the first build. Keep WinMac open.")
+=======
+            Text("This runs setup.sh from \(root.path). Only continue if you trust this folder. Setup installs missing Homebrew packages and Rust tools, downloads and builds Wine, and installs D3DMetal from your toolkit. Allow about an hour and 15 GB for the first build. Keep WinMac open.")
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         }
     }
 

@@ -5,24 +5,38 @@ let root = Bundle.main.bundleURL.deletingLastPathComponent()
 let fm = FileManager.default
 let logs = root.appendingPathComponent("bench-logs")
 let shaderAdvice = """
+<<<<<<< HEAD
 WinMac translates shaders from the game’s shader pack before play, pre-warming Metal IR and standalone compute pipelines. The first scan can take a few minutes; later starts skip it when the pack and settings match.
 
 To avoid in-game pipeline stutters altogether, use Graphics → Prepare all pipelines (or select All pipelines before launch) to prebuild the full Metal pipeline archive outside the game.
+=======
+The first start can show a black screen for a minute, then run at 1–15 fps for 10 minutes or more. Water, effects and objects may be missing while shaders compile.
+
+Watch “Shaders left” and the ETA in the top left. At zero, quit the game and play again to use the cache. Changes to lighting, resolution or the shader translator can trigger another warm-up.
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
 """
 
 @MainActor
 final class Session: ObservableObject {
+<<<<<<< HEAD
     private let defaults: UserDefaults
     let profile: LaunchProfile
     @Published var settings: Settings {
         didSet { defaults.set(try? JSONEncoder().encode(settings), forKey: profile.key) }
+=======
+    @Published var settings: Settings {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(settings), forKey: "settings") }
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     }
     @Published var running = false
     @Published var settingUp = false
     @Published var dmg: URL?
+<<<<<<< HEAD
     @Published var arm64Dmg: URL?
     @Published var arm64Loader: URL?
     @Published var arm64Profile: URL?
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     @Published var status = "Idle"
     @Published var output = ""
     @Published var error: String?
@@ -31,6 +45,7 @@ final class Session: ObservableObject {
     private var temporary = false
     private var timer: Timer?
 
+<<<<<<< HEAD
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         do {
@@ -93,11 +108,28 @@ final class Session: ObservableObject {
     var arm64CrossArch: Bool { Settings.arm64CrossArchInstalled(root: root) }
 
     var needsSetup: Bool { settings.wineArm64 ? !arm64Installed : checks.contains { !$0.1 } }
+=======
+    init() {
+        settings = (try? JSONDecoder().decode(Settings.self, from: UserDefaults.standard.data(forKey: "settings") ?? Data())) ?? Settings()
+    }
+
+    var checks: [(String, Bool)] {
+        var list = [("WinMac source folder", "setup.sh"),
+                    ("Launch scripts", "tools/macos/repro-native.sh"),
+                    ("CrossOver Wine", "target/wine-cx/bin/wine"),
+                    ("D3DMetal", "target/wine-cx/lib/external/D3DMetal.framework")]
+        if settings.metal { list.append(("Metal bridge", "target/metal/x86_64-windows/winmac_metal.dll")) }
+        return list.map { ($0.0, fm.fileExists(atPath: root.appendingPathComponent($0.1).path)) }
+    }
+
+    var needsSetup: Bool { checks.contains { !$0.1 } }
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
 
     func choose(_ kind: String) {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = kind == "folder"
         panel.canChooseFiles = !panel.canChooseDirectories
+<<<<<<< HEAD
         if kind == "loader" {
             panel.allowedContentTypes = [.applicationBundle, .zip]
             panel.treatsFilePackagesAsDirectories = false
@@ -111,6 +143,12 @@ final class Session: ObservableObject {
         case "arm64dmg": arm64Dmg = url
         case "loader": arm64Loader = url
         case "provisionprofile": arm64Profile = url
+=======
+        if panel.canChooseFiles { panel.allowedContentTypes = [UTType(filenameExtension: kind) ?? .data] }
+        guard panel.runModal() == .OK, let url = panel.url?.resolvingSymlinksInPath() else { return }
+        switch kind {
+        case "dmg": dmg = url
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         case "folder": settings.folder = url.path
         case "toml": settings.profile = url.path
         default:
@@ -125,8 +163,12 @@ final class Session: ObservableObject {
         guard let end = try? file.seekToEnd() else { return }
         try? file.seek(toOffset: end > 12000 ? end - 12000 : 0)
         if let data = try? file.read(upToCount: 12000) {
+<<<<<<< HEAD
             let tail = String(decoding: data, as: UTF8.self)
             if output != tail { output = tail }
+=======
+            output = String(decoding: data, as: UTF8.self)
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         }
     }
 
@@ -134,11 +176,19 @@ final class Session: ObservableObject {
         if temporary, !running, let log { try? fm.removeItem(at: log) }
     }
 
+<<<<<<< HEAD
     func start(prepareRecent: Bool = false, prewarmMode: String? = nil) {
         guard !running else { return }
         if let issue = settings.problem(root: root) { error = issue; return }
         if needsSetup { error = "Missing components. See System for setup instructions."; return }
         run(settings.process(root: root, prepareRecent: prepareRecent, prewarmMode: prewarmMode), setup: false)
+=======
+    func start() {
+        guard !running else { return }
+        if let issue = settings.problem(root: root) { error = issue; return }
+        if checks.contains(where: { !$0.1 }) { error = "Missing components. See System for setup instructions."; return }
+        run(settings.process(root: root), setup: false)
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     }
 
     func setup() {
@@ -146,6 +196,7 @@ final class Session: ObservableObject {
         run(Settings.setupProcess(root: root, dmg: dmg), setup: true)
     }
 
+<<<<<<< HEAD
     var fsrInstalled: Bool { Settings.fsrInstalled(root: root, arm64: settings.wineArm64) }
     var fsrReducedGrid: Bool { Settings.fsrReducedGrid(root: root) }
 
@@ -161,6 +212,8 @@ final class Session: ObservableObject {
         run(Settings.arm64SetupProcess(root: root, dmg: arm64Dmg ?? dmg, signedLoader: arm64Loader, profile: arm64Profile), setup: true)
     }
 
+=======
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
     private func run(_ p: Process, setup: Bool) {
         cleanUp()
         do {

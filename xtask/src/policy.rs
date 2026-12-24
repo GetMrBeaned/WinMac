@@ -175,6 +175,7 @@ pub fn check(path: &str, content: &[u8]) -> Vec<String> {
     // The native Mac launcher, its build script and its test are text sources.
     let launcher_source = matches!(
         path,
+<<<<<<< HEAD
         "Build Launcher.command"
             | "tools/macos/tests/BindingTests.swift"
             | "tools/macos/tests/Launcher.swift"
@@ -188,6 +189,11 @@ pub fn check(path: &str, content: &[u8]) -> Vec<String> {
     let allowed = path == "tools/macos/prewarm-window.swift"
         || readme_art
         || community_source
+=======
+        "Build Launcher.command" | "tools/macos/tests/Launcher.swift" | "tools/macos/launcher/Info.plist"
+    ) || (path.starts_with("tools/macos/launcher/") && ext.as_deref() == Some("swift"));
+    let allowed = readme_art
+>>>>>>> d629a6f (mac: add native WinMac launcher with guided setup, lighting controls and support)
         || launcher_source
         || metal_source
         || path == "tools/macos/tests/FrameMotion.swift"
